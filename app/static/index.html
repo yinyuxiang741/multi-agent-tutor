@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>多级学习智能体</title>
+<title>尹思学习平台 · 教材 → 学科技能 → 学科助手 → 出题批改 → 自我迭代</title>
 <link rel="icon" href="data:,">
 <style>
   :root{
@@ -15,26 +15,33 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
   button{font:inherit;cursor:pointer}
-  header{position:sticky;top:0;z-index:10;background:#1e3a6e;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header{position:sticky;top:0;z-index:20;background:#1e3a6e;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
   header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.3px}
   header .sub{font-size:12px;opacity:.8}
   .pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:999px}
   .dot{width:8px;height:8px;border-radius:50%;background:#fbbf24}
   .dot.on{background:#4ade80}
+  .tabs{position:sticky;top:52px;z-index:19;display:flex;gap:4px;padding:0 20px;background:#16305c;overflow-x:auto}
+  .tab{background:transparent;border:0;color:#c7d4ec;padding:10px 14px;font-size:13.5px;border-bottom:2px solid transparent;white-space:nowrap}
+  .tab:hover{color:#fff}
+  .tab.active{color:#fff;border-bottom-color:#7aa7ff;font-weight:700}
+  .tabpane{display:none;padding:16px 20px 48px;max-width:1400px;margin:0 auto}
+  .tabpane.active{display:block}
+  .tabpane .wrap{padding:0;max-width:none;margin:0}
   .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:16px 20px 48px;max-width:1400px;margin:0 auto}
   @media (max-width:880px){.wrap{grid-template-columns:1fr}}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
   h2{font-size:15px;margin:0 0 10px}
   h3{font-size:14px;margin:0 0 6px}
-  .side{display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:64px}
+  .side{display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:104px}
   .mat{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 10px;margin-bottom:8px}
   .mat:hover{border-color:var(--brand)}
   .mat.active{border-color:var(--brand);background:var(--brand-soft)}
   .mat b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mat span{font-size:12px;color:var(--muted)}
-  input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;background:#fff;color:var(--text)}
+  input[type=text],textarea,select{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;background:#fff;color:var(--text)}
   textarea{min-height:150px;resize:vertical;line-height:1.7}
-  input:focus,textarea:focus{outline:2px solid #b6c8f0;border-color:var(--brand)}
+  input:focus,textarea:focus,select:focus{outline:2px solid #b6c8f0;border-color:var(--brand)}
   .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;color:var(--text)}
   .btn:hover{border-color:var(--brand);color:var(--brand)}
   .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -51,18 +58,18 @@
   .kps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
   .kp{border:1px solid var(--line);border-radius:10px;padding:12px 13px;background:#fff;display:flex;flex-direction:column;gap:6px}
   .kp .head{display:flex;align-items:center;gap:8px}
-  .kp .idx{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+  .kp .idx,.team-card .idx,.plan .no{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
   .kp .title{font-weight:700;font-size:14px}
   .kp .stmt{font-size:13px}
   .quote{margin:0;padding:7px 10px;border-left:3px solid #b6c8f0;background:#f8faff;color:#344054;font-size:12.5px;border-radius:0 6px 6px 0}
   .logic{font-size:12.5px;background:#f5f8ff;border:1px dashed #b6c8f0;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.9}
-  .pre{font-size:12px;color:#475467}
+  .pre{font-size:12.5px;color:#475467}
   .pre b{color:var(--brand)}
   .bar{height:6px;border-radius:999px;background:#edf0f5;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--brand)}
   .explain{margin-top:4px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;white-space:pre-wrap}
   .q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
-  .q .stem{font-size:14px;margin:6px 0 8px;font-weight:600}
+  .q .stem,.block .stem{font-size:14px;margin:6px 0 8px;font-weight:600}
   .opt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:5px 0;background:#fbfcfe;font-size:13px}
   .opt:hover{border-color:var(--brand)}
   .opt.sel{border-color:var(--brand);background:var(--brand-soft)}
@@ -77,7 +84,7 @@
   .plan{list-style:none;margin:0;padding:0}
   .plan li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
   .plan li:last-child{border-bottom:0}
-  .plan .no{width:22px;height:22px;border-radius:50%;background:#eef1f6;color:#475467;display:grid;place-items:center;font-size:12px;flex:none}
+  .plan .no{background:#eef1f6;color:#475467}
   .plan .why{font-size:12px;color:var(--muted)}
   .steps{margin:0;padding:0;list-style:none;font-size:12.5px}
   .steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;align-items:center}
@@ -96,15 +103,37 @@
   .drop .hint{margin-left:auto;font-size:12px;color:var(--muted)}
   .filemeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#fbfcfe;font-size:12.5px}
   .filemeta .note{color:var(--warn);font-size:12px}
+  /* 平台新增 */
+  .block{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fbfcfe}
+  .block b{display:block;margin-bottom:4px;font-size:13px;color:var(--brand)}
+  .team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin:16px 0}
+  .team-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:6px}
+  .team-card.reserved{border-style:dashed;opacity:.85}
+  .team-card .duty{font-size:13px}
+  .team-card .kv{font-size:12px;color:var(--muted)}
+  .team-card .kv span{display:inline-block;min-width:36px;color:#475467;font-weight:700;margin-right:6px}
+  .team-card .live{margin-top:auto;font-size:12.5px;background:var(--brand-soft);color:var(--brand);border-radius:8px;padding:6px 9px}
+  .rules{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .skill-box{border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-bottom:10px;background:#fff}
+  .digest-list{margin:0;padding-left:18px;font-size:12.5px;line-height:1.8;color:#344054}
 </style>
 </head>
 <body>
 <header>
-  <h1>多级学习智能体</h1>
-  <span class="sub">文件/资料 → 知识点 → 出题 → 批改 → 规划</span>
+  <h1>尹思学习平台</h1>
+  <span class="sub">教材 → 学科技能 → 学科助手 → 出题批改 → 自我迭代</span>
   <span class="pill" id="status"><i class="dot" id="dot"></i><span id="statusText">连接中…</span></span>
 </header>
+<nav class="tabs">
+  <button class="tab active" data-tab="study">📚 资料与练习</button>
+  <button class="tab" data-tab="skills">🧩 学科技能</button>
+  <button class="tab" data-tab="assistant">🎓 学科助手</button>
+  <button class="tab" data-tab="team">🧑‍🏫 专家团</button>
+  <button class="tab" data-tab="evo">🔁 自我迭代</button>
+</nav>
 
+<!-- ============================ 资料与练习 ============================ -->
+<div class="tabpane active" id="tab-study">
 <div class="wrap">
   <aside class="side">
     <div class="card">
@@ -115,21 +144,15 @@
       <div id="matList" style="margin-top:10px"><div class="empty">还没有资料</div></div>
     </div>
     <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">自我迭代</h2>
-        <button class="btn sm" id="btnEvo">跑一轮</button>
-      </div>
-      <div id="evoBox" class="muted" style="margin-top:8px;line-height:1.8">加载中…</div>
-    </div>
-    <div class="card">
       <h2>它在干什么</h2>
       <div class="muted" style="line-height:1.9">
-        ⓪ 文档解析子智能体：PDF/Word/PPTX/Excel/图片 → 文字<br>
-        ① 拆解子智能体：把资料拆成带原文依据的知识点<br>
-        ② 出题子智能体：每个点出 1 挖空 + 1 定向题<br>
-        ③ 批改子智能体：判对错、找错因、给提示<br>
-        ④ 规划子智能体：按掌握度排学习顺序<br>
-        ⑤ 讲解子智能体：把单个点讲成大白话
+        ⓪ 文档解析：PDF/Word/PPTX/Excel/图片 → 文字<br>
+        ① 拆解：把资料拆成带原文依据的知识点<br>
+        ② 出题：每个点出 1 挖空 + 1 定向题<br>
+        ③ 批改：判对错、找错因、给提示<br>
+        ④ 规划：按掌握度排学习顺序<br>
+        ⑤ 讲解：把单个点讲成大白话<br>
+        <span style="color:var(--brand)">学科技能与学科助手在顶部对应标签页 →</span>
       </div>
     </div>
   </aside>
@@ -208,6 +231,103 @@
     </div>
   </main>
 </div>
+</div>
+
+<!-- ============================ 学科技能 ============================ -->
+<div class="tabpane" id="tab-skills">
+  <div class="grid2">
+    <section class="card">
+      <h2>从一份资料生成学科技能</h2>
+      <div class="muted" style="margin-bottom:8px">选一份已拆好的教材/讲义，生成一个「XX 学习助手」技能文件（知识地图 + 断点 + 失分点 + 四模式）。</div>
+      <select id="genMat"></select>
+      <div style="height:8px"></div>
+      <input type="text" id="genSubject" placeholder="学科名，如：微积分 / 地质学（不填就用资料标题）" maxlength="20">
+      <label class="row" style="margin-top:8px;cursor:pointer">
+        <input type="checkbox" id="genOverwrite" style="width:auto"> <span class="muted">已存在同名技能时覆盖</span>
+      </label>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="btnGenSkill">生成学科技能</button></div>
+      <div id="genResult" class="muted" style="margin-top:8px"></div>
+    </section>
+    <section class="card">
+      <h2>已有的学科技能 <span class="muted" style="font-weight:400">点一张看详情</span></h2>
+      <div id="skillList" class="muted">加载中…</div>
+    </section>
+  </div>
+  <section class="card" id="skillDetailCard" style="display:none;margin-top:16px">
+    <div class="row" style="justify-content:space-between">
+      <h2 id="skTitle" style="margin:0">—</h2>
+      <button class="btn sm primary" id="btnUseSkill">用这个技能提问 →</button>
+    </div>
+    <div class="muted" id="skMeta" style="margin:4px 0 10px"></div>
+    <div class="grid2" id="skDigest"></div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:13px">查看技能原文（SKILL.md 全部小节）</summary>
+      <div id="skSections" style="margin-top:8px"></div>
+    </details>
+  </section>
+</div>
+
+<!-- ============================ 学科助手 ============================ -->
+<div class="tabpane" id="tab-assistant">
+  <div class="stack">
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">学科助手 <span class="muted" style="font-weight:400">规则版 · 离线可用</span></h2>
+        <select id="askSkill" style="max-width:280px"></select>
+      </div>
+      <div class="row" id="askModes" style="margin:10px 0">
+        <button class="btn sm mode-btn primary" data-mode="concept">A 讲概念</button>
+        <button class="btn sm mode-btn" data-mode="practice">B 带做题</button>
+        <button class="btn sm mode-btn" data-mode="diagnose">C 查漏洞</button>
+        <button class="btn sm mode-btn" data-mode="review">D 考前串</button>
+      </div>
+      <textarea id="askMsg" placeholder="想学哪个点 / 哪道题？例如：角度不整合是什么（带做题可不填，随机抽一题）" style="min-height:80px"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="btnAsk">问学科助手</button>
+        <span class="muted">回答来自技能文件 + 你的资料，由规则生成，不编造。</span>
+      </div>
+    </section>
+    <section class="card">
+      <h2>回答</h2>
+      <div id="askOut"><div class="empty">选好技能和模式，输入主题或题目</div></div>
+    </section>
+  </div>
+</div>
+
+<!-- ============================ 专家团 ============================ -->
+<div class="tabpane" id="tab-team">
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">专家团 · 院长视图</h2>
+      <span class="tag brand">唯一用户：学生本人</span>
+    </div>
+    <div class="muted" id="teamPipeline" style="margin-top:6px"></div>
+    <div class="rules" id="teamStats"></div>
+  </section>
+  <div class="team-grid" id="teamGrid"></div>
+  <section class="card">
+    <h2>最近的运行</h2>
+    <div id="teamRuns"><div class="empty">暂无记录</div></div>
+  </section>
+</div>
+
+<!-- ============================ 自我迭代 ============================ -->
+<div class="tabpane" id="tab-evo">
+  <div class="stack">
+    <section class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">自我迭代 <span class="muted" style="font-weight:400">学生反馈 = 奖励信号 → 反思 → 评估门 → 晋升/回滚</span></h2>
+        <button class="btn sm" id="btnEvo">跑一轮</button>
+      </div>
+      <div id="evoBox" class="muted" style="margin-top:8px;line-height:1.9">加载中…</div>
+    </section>
+    <section class="card">
+      <h2>教训与历史</h2>
+      <div id="evoHistory" class="muted">加载中…</div>
+    </section>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -228,13 +348,16 @@ return 负责把计算结果交回给调用函数的地方，并立刻结束当�
 
 let current = null;      // 当前资料详情
 let filterKp = null;     // 题目筛选的知识点
-let picks = {};          // 每题当前选择
+let picks = {};          // 每题当前选择（学习区 + 学科助手共用）
 let shownResults = {};   // 本地暂存的批改结果
-let pendingSource = null; // 由文件解析带回来的来源信息（插入文件后才有）
+let pendingSource = null; // 文件解析带回来的来源信息
+let askMode = "concept";
+let askQuestion = null;
+let askAnswer = "";
 
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2000);
 }
 
 async function api(path, opts = {}) {
@@ -244,6 +367,12 @@ async function api(path, opts = {}) {
   return data;
 }
 
+function setOptions(sel, html, keep) {
+  sel.innerHTML = html;
+  if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
+}
+
+// ---------------- 顶栏 & 标签页 ----------------
 async function health() {
   try {
     const h = await api("/api/health");
@@ -251,10 +380,21 @@ async function health() {
     $("dot").classList.toggle("on", on);
     $("statusText").textContent = on ? "模型在线" : "离线规则模式";
     $("status").classList.toggle("mode-offline", !on);
-    $("status").title = on ? `模型：${h.llm.model}` : "当前没有可用模型，全部由离线规则兜底（结果仍可用）";
+    $("status").title = on ? `模型：${h.llm.model}` : "当前没有可用模型，离线规则兜底（结果仍可用）";
   } catch { $("statusText").textContent = "服务不可用"; }
 }
 
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".tabpane").forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
+  if (history.replaceState) history.replaceState(null, "", "#" + name);
+  if (name === "skills" || name === "assistant") loadSkills();
+  if (name === "team") loadTeam();
+  if (name === "evo") loadEvo();
+}
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+// ---------------- 学习区（原有功能） ----------------
 async function loadMaterials(selectId) {
   const d = await api("/api/materials");
   const list = d.materials || [];
@@ -263,10 +403,11 @@ async function loadMaterials(selectId) {
       <b>${esc(m.title)}</b>
       <span>${m.source ? esc(m.source.label) + " · " : ""}${m.kp_count} 个知识点 · ${m.question_count} 道题 · ${m.mode === "llm" ? "模型" : "离线"}</span>
     </button>`).join("") : `<div class="empty">还没有资料</div>`;
-  document.querySelectorAll(".mat").forEach((b) => b.addEventListener("click", () => openMaterial(b.dataset.id)));
+  document.querySelectorAll(".mat[data-id]").forEach((b) => b.addEventListener("click", () => openMaterial(b.dataset.id)));
   if (selectId) {
-    document.querySelectorAll(".mat").forEach((b) => b.classList.toggle("active", b.dataset.id === selectId));
+    document.querySelectorAll(".mat[data-id]").forEach((b) => b.classList.toggle("active", b.dataset.id === selectId));
   }
+  return list;
 }
 
 async function openMaterial(id) {
@@ -299,7 +440,7 @@ function renderKps(kps) {
   const logic = $("kpLogic");
   if (edges.length) {
     logic.style.display = "block";
-    logic.innerHTML = `<b>学习路线（先学 → 再学）：</b>${edges.join("；")}<br><span class="muted">顺序按资料原文出现先后排；点卡片上的「先学」可以快速跳过去看。</span>`;
+    logic.innerHTML = `<b>学习路线（先学 → 再学）：</b>${edges.join("；")}<br><span class="muted">顺序按资料原文出现先后排。</span>`;
   } else {
     logic.style.display = "none";
   }
@@ -352,7 +493,7 @@ function renderQuestions(questions) {
     const tagCls = q.type === "cloze" ? "brand" : "";
     let body = "";
     if (q.type === "choice") {
-      body = q.options.map((o, i) => `<button class="opt ${picks[q.id] === o ? "sel" : ""}" data-q="${esc(q.id)}" data-val="${esc(o)}">${String.fromCharCode(65 + i)}. ${esc(o)}</button>`).join("");
+      body = (q.options || []).map((o, i) => `<button class="opt ${picks[q.id] === o ? "sel" : ""}" data-q="${esc(q.id)}" data-val="${esc(o)}">${String.fromCharCode(65 + i)}. ${esc(o)}</button>`).join("");
     } else if (q.type === "judge") {
       body = ["对", "错"].map((o) => `<button class="opt ${picks[q.id] === o ? "sel" : ""}" data-q="${esc(q.id)}" data-val="${o}">${o}</button>`).join("");
     } else {
@@ -369,7 +510,7 @@ function renderQuestions(questions) {
     </div>`;
   }).join("") : `<div class="empty">这个知识点暂时没有题目</div>`;
 
-  document.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".opt[data-q]").forEach((b) => b.addEventListener("click", () => {
     picks[b.dataset.q] = b.dataset.val;
     renderQuestions(current.questions);
   }));
@@ -398,7 +539,6 @@ async function submitAnswer(qid, btn) {
     box.innerHTML = resultHtml(qid, g);
     current = await api(`/api/materials/${current.material.id}`);
     renderAll();
-    // 重新渲染后把刚才的结果显示回去
     const box2 = $(`res-${qid}`);
     if (box2) {
       box2.className = "result " + g.verdict; box2.style.display = "block";
@@ -415,31 +555,9 @@ document.addEventListener("click", async (ev) => {
   b.disabled = true;
   try {
     const r = await api("/api/evolution/feedback", { method: "POST", body: JSON.stringify({ question_id: qid, student_answer: picks[qid] || "", verdict }) });
-    toast(`已记录（奖励 ${r.episode.reward}）${verdict === "dispute" ? "，点「跑一轮」让批改器学一下" : ""}`);
+    toast(`已记录（奖励 ${r.episode.reward}）${verdict === "dispute" ? "，去「自我迭代」点「跑一轮」让它学一下" : ""}`);
     loadEvo();
   } catch (e) { toast("反馈失败：" + e.message); b.disabled = false; }
-});
-
-async function loadEvo() {
-  try {
-    const s = await api("/api/evolution/status");
-    const open = s.lessons ? s.lessons.open : 0;
-    const lc = s.last_cycle;
-    $("evoBox").innerHTML = `策略 <b>v${s.version}</b>（历史 ${s.versions.join("/")}）<br>
-      奖励记录 ${s.episodes} 条 · 平均 ${s.avg_reward == null ? "—" : s.avg_reward}<br>
-      待处理教训 <b>${open}</b> 条${lc ? ` · 上轮晋升 ${lc.promoted.length} / 拒绝 ${lc.rejected.length}` : ""}`;
-  } catch (e) { $("evoBox").textContent = "状态读取失败：" + e.message; }
-}
-
-$("btnEvo").addEventListener("click", async () => {
-  const btn = $("btnEvo"); btn.disabled = true; btn.textContent = "迭代中…";
-  try {
-    const r = await api("/api/evolution/cycle", { method: "POST" });
-    const p = r.iterate.promoted.length, x = r.iterate.rejected.length;
-    toast(p ? `晋升到 v${r.version}：${p} 项改进通过评估门` : (x ? `试了 ${x} 个候选，评估门没放行` : "没有新教训，跳过"));
-    loadEvo();
-  } catch (e) { toast("迭代失败：" + e.message); }
-  btn.disabled = false; btn.textContent = "跑一轮";
 });
 
 function renderPlan(plan) {
@@ -449,15 +567,16 @@ function renderPlan(plan) {
       <div class="why">${esc(s.priority)} → ${esc(s.action)}</div></div></li>`).join("") || `<li class="muted">暂无</li>`;
 }
 
-function renderRuns(runs) {
-  if (!runs || !runs.length) { $("runList").innerHTML = `<div class="empty">暂无记录</div>`; return; }
-  $("runList").innerHTML = runs.map((r) => `
+function runsHtml(runs) {
+  if (!runs || !runs.length) return `<div class="empty">暂无记录</div>`;
+  return runs.map((r) => `
     <div style="margin-bottom:10px">
-      <div class="row"><span class="tag ${r.degraded ? "warn" : "ok"}">${r.kind} · ${r.mode}${r.degraded ? " · 有降级" : ""}</span>
+      <div class="row"><span class="tag ${r.degraded ? "warn" : "ok"}">${esc(r.kind)} · ${esc(r.mode)}${r.degraded ? " · 有降级" : ""}</span>
         <span class="muted">${new Date(r.created_at * 1000).toLocaleTimeString()}</span></div>
-      <ul class="steps">${r.steps.map((s) => `<li><span class="tag ${s.degraded ? "warn" : ""}">${esc(s.agent)}</span><span>${esc(s.action)}</span><span class="muted">${s.ms}ms${s.note ? " · " + esc(s.note) : ""}</span></li>`).join("")}</ul>
+      <ul class="steps">${(r.steps || []).map((s) => `<li><span class="tag ${s.degraded ? "warn" : ""}">${esc(s.agent)}</span><span>${esc(s.action)}</span><span class="muted">${s.ms}ms${s.note ? " · " + esc(s.note) : ""}</span></li>`).join("")}</ul>
     </div>`).join("");
 }
+function renderRuns(runs) { $("runList").innerHTML = runsHtml(runs); }
 
 $("btnSample").addEventListener("click", () => {
   $("title").value = "Python 基础：函数与返回值";
@@ -472,7 +591,7 @@ $("btnNew").addEventListener("click", () => {
   $("title").value = ""; $("text").value = ""; updateCount();
   $("fileMeta").style.display = "none"; $("fileMeta").innerHTML = ""; $("file").value = "";
   pendingSource = null;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  switchTab("study");
   loadMaterials();
 });
 
@@ -536,10 +655,191 @@ $("btnMoreQ").addEventListener("click", async () => {
 
 $("btnClearFilter").addEventListener("click", () => { filterKp = null; renderQuestions(current.questions); });
 
+// ---------------- 学科技能 ----------------
+let skillsCache = [];
+
+async function loadSkills() {
+  try {
+    const [sk, ms] = await Promise.all([api("/api/skills"), api("/api/materials")]);
+    skillsCache = sk.skills || [];
+    const subs = skillsCache.filter((s) => s.kind === "subject");
+    $("skillList").innerHTML = skillsCache.length ? skillsCache.map((s) => {
+      const cnt = s.counts ? `知识地图 ${s.counts.knowledge_map} · 断点 ${s.counts.breakpoints} · 失分点 ${s.counts.pitfalls}` : "教材 → 学科技能的生成器";
+      const ico = s.kind === "generator" ? "🧩" : "🎓";
+      return `<button class="mat sk-item" data-name="${esc(s.name)}">
+        <b>${ico} ${esc(s.title)}</b>
+        <span>${esc(s.name)}${s.version ? " · v" + esc(s.version) : ""} · ${cnt}</span></button>`;
+    }).join("") : `<div class="empty">还没有学科技能</div>`;
+    document.querySelectorAll(".sk-item").forEach((b) => b.addEventListener("click", () => loadSkillDetail(b.dataset.name)));
+    const mats = ms.materials || [];
+    setOptions($("genMat"), mats.length ? mats.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}（${m.kp_count} 个知识点）</option>`).join("") : `<option value="">（先在「资料与练习」上传教材）</option>`, $("genMat").value);
+    setOptions($("askSkill"), subs.length ? subs.map((s) => `<option value="${esc(s.name)}">${esc(s.title)}</option>`).join("") : `<option value="">（先去「学科技能」生成一个）</option>`, $("askSkill").value);
+  } catch (e) { $("skillList").textContent = "读取失败：" + e.message; }
+}
+
+function digestCol(title, items, ordered) {
+  const body = items.length
+    ? (ordered
+      ? `<ol class="plan">${items.map((x, i) => `<li><span class="no">${i + 1}</span><div style="font-size:12.5px">${esc(x)}</div></li>`).join("")}</ol>`
+      : `<ul class="digest-list">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`)
+    : `<div class="empty">这份技能里没有这一节</div>`;
+  return `<div><h3>${title} <span class="tag">${items.length}</span></h3>${body}</div>`;
+}
+
+async function loadSkillDetail(name) {
+  try {
+    const d = await api("/api/skills/" + encodeURIComponent(name));
+    $("skillDetailCard").style.display = "block";
+    $("skTitle").textContent = d.title;
+    $("skMeta").textContent = `${d.name} · v${d.version || "—"} · ${d.kind === "generator" ? "生成器" : "学科技能"} · ${d.path}`;
+    const dg = d.digest || {};
+    $("skDigest").innerHTML = d.kind === "generator"
+      ? `<div class="empty" style="grid-column:1/-1">这是生成器技能（把教材转成学科技能）。要提问请选一个学科技能。</div>`
+      : digestCol("知识地图", dg.knowledge_map || [], true) + digestCol("概念断点清单", dg.breakpoints || [], true) + digestCol("高频失分点", dg.pitfalls || [], true) + digestCol("典型例题索引", dg.examples || [], false);
+    $("skSections").innerHTML = (d.sections || []).map((s) => `<div style="margin-top:10px"><h3>${esc(s.heading)}</h3><div class="pre" style="white-space:pre-wrap">${esc(s.body)}</div></div>`).join("");
+    $("btnUseSkill").dataset.name = d.name;
+    $("btnUseSkill").disabled = d.kind === "generator";
+  } catch (e) { toast("读取技能失败：" + e.message); }
+}
+
+$("btnUseSkill").addEventListener("click", () => {
+  const name = $("btnUseSkill").dataset.name;
+  $("askSkill").value = name;
+  switchTab("assistant");
+  $("askSkill").value = name;
+});
+
+$("btnGenSkill").addEventListener("click", async () => {
+  const mid = $("genMat").value;
+  if (!mid) { toast("先选一份资料"); return; }
+  const btn = $("btnGenSkill"); btn.disabled = true; btn.textContent = "生成中…";
+  try {
+    const r = await api("/api/skills/generate", { method: "POST", body: JSON.stringify({ material_id: mid, subject: $("genSubject").value.trim(), overwrite: $("genOverwrite").checked }) });
+    $("genResult").innerHTML = `<span class="tag ok">已生成</span> ${esc(r.title)}（<b>${esc(r.name)}</b>）：知识地图 ${r.counts.knowledge_map} · 断点 ${r.counts.breakpoints} · 失分点 ${r.counts.pitfalls} · 例题 ${r.counts.examples}<br><span class="muted">文件：${esc(r.path)}</span>`;
+    toast("学科技能已生成：" + r.name);
+    await loadSkills();
+    await loadSkillDetail(r.name);
+  } catch (e) {
+    $("genResult").innerHTML = `<span class="tag bad">生成失败</span> ${esc(e.message)}`;
+    toast("生成失败：" + e.message);
+  }
+  btn.disabled = false; btn.textContent = "生成学科技能";
+});
+
+// ---------------- 学科助手 ----------------
+document.querySelectorAll("#askModes .mode-btn").forEach((b) => b.addEventListener("click", () => {
+  askMode = b.dataset.mode;
+  document.querySelectorAll("#askModes .mode-btn").forEach((x) => x.classList.toggle("primary", x.dataset.mode === askMode));
+}));
+
+async function ask() {
+  const skill = $("askSkill").value;
+  if (!skill) { toast("先选一个学科技能"); return; }
+  const btn = $("btnAsk"); btn.disabled = true; btn.textContent = "想一想…";
+  try {
+    const r = await api("/api/assistant/ask", { method: "POST", body: JSON.stringify({ skill, mode: askMode, message: $("askMsg").value.trim() }) });
+    renderAsk(r);
+  } catch (e) { toast("提问失败：" + e.message); }
+  btn.disabled = false; btn.textContent = "问学科助手";
+}
+$("btnAsk").addEventListener("click", ask);
+
+function renderAsk(r) {
+  const blocks = (r.blocks || []).map((b) => `<div class="block"><b>${esc(b.title)}</b><div class="pre" style="white-space:pre-wrap">${esc(b.text)}</div></div>`).join("");
+  let qh = "";
+  askQuestion = r.question || null; askAnswer = "";
+  if (askQuestion) {
+    const q = askQuestion;
+    let body = "";
+    if (q.type === "choice") body = (q.options || []).map((o, i) => `<button class="opt ask-opt" data-val="${esc(o)}">${String.fromCharCode(65 + i)}. ${esc(o)}</button>`).join("");
+    else if (q.type === "judge") body = ["对", "错"].map((o) => `<button class="opt ask-opt" data-val="${o}">${o}</button>`).join("");
+    else body = `<div class="ansline"><input type="text" id="askQin" placeholder="${q.type === "cloze" ? "把空填上" : "用自己的话说说"}" value=""></div>`;
+    const submitBtn = (q.type === "choice" || q.type === "judge") ? "" : `<button class="btn primary sm" id="btnAskSubmit">提交</button>`;
+    qh = `<div class="block"><b>${esc(q.type_label)}题 · ${esc(q.kp_title)}</b><div class="stem">${esc(q.stem)}</div>${body}
+      <div class="row" style="margin-top:8px">${submitBtn}</div><div class="result" id="askRes" style="display:none"></div></div>`;
+  }
+  $("askOut").innerHTML = `<div class="muted" style="margin-bottom:8px">${esc(r.skill_title || r.skill)} · ${esc(r.mode_label)} · 规则生成</div>` + blocks + qh;
+  if (askQuestion) {
+    document.querySelectorAll(".ask-opt").forEach((b) => b.addEventListener("click", () => {
+      askAnswer = b.dataset.val;
+      document.querySelectorAll(".ask-opt").forEach((x) => x.classList.toggle("sel", x === b));
+    }));
+    const inp = $("askQin");
+    if (inp) inp.addEventListener("input", () => { askAnswer = inp.value; });
+    const sb = $("btnAskSubmit");
+    if (sb) sb.addEventListener("click", submitAsk);
+  }
+}
+
+async function submitAsk() {
+  if (!askQuestion) return;
+  const ans = (askAnswer || "").trim();
+  if (!ans) { toast("先写/选一个答案再提交"); return; }
+  try {
+    const r = await api(`/api/questions/${askQuestion.id}/answer`, { method: "POST", body: JSON.stringify({ answer: ans }) });
+    const g = r.grade;
+    picks[askQuestion.id] = ans;
+    const box = $("askRes");
+    box.className = "result " + g.verdict; box.style.display = "block";
+    box.innerHTML = resultHtml(askQuestion.id, g);
+  } catch (e) { toast("提交失败：" + e.message); }
+}
+
+// ---------------- 专家团 ----------------
+async function loadTeam() {
+  try {
+    const d = await api("/api/platform/overview");
+    const s = d.stats;
+    $("teamStats").innerHTML = `<span class="tag brand">资料 ${s.materials}</span><span class="tag brand">知识点 ${s.knowledge_points}</span>
+      <span class="tag brand">题目 ${s.questions}</span><span class="tag brand">作答 ${s.attempts}${s.accuracy != null ? " · 正确率 " + Math.round(s.accuracy * 100) + "%" : ""}</span>
+      <span class="tag brand">学科技能 ${s.skills}</span><span class="tag ok">用户：${esc(d.user)}</span>`;
+    $("teamPipeline").textContent = "主链：" + (d.pipeline || []).join(" → ") + "；质检与审计贯穿全程。";
+    $("teamGrid").innerHTML = (d.groups || []).map((g) => `<div class="team-card ${g.core ? "" : "reserved"}">
+      <div class="row"><span class="idx">${g.order}</span><b>${esc(g.name)}</b><span class="tag ${g.core ? "ok" : "warn"}">${esc(g.status)}</span></div>
+      <div class="duty">${esc(g.duty)}</div>
+      <div class="kv"><span>输入</span>${esc(g.inputs)}</div>
+      <div class="kv"><span>输出</span>${esc(g.outputs)}</div>
+      <div class="kv"><span>来自</span>${esc(g.source)}</div>
+      <div class="live">${esc(g.live)}</div></div>`).join("");
+    $("teamRuns").innerHTML = runsHtml(d.recent_runs || []);
+  } catch (e) { $("teamStats").textContent = "读取失败：" + e.message; }
+}
+
+// ---------------- 自我迭代 ----------------
+async function loadEvo() {
+  try {
+    const s = await api("/api/evolution/status");
+    const open = s.lessons ? s.lessons.open : 0;
+    const lc = s.last_cycle;
+    $("evoBox").innerHTML = `策略 <b>v${s.version}</b>（历史 ${s.versions.join(" / ")}）<br>
+      奖励记录 ${s.episodes} 条 · 平均奖励 ${s.avg_reward == null ? "—" : s.avg_reward}<br>
+      待处理教训 <b>${open}</b> 条${lc ? ` · 上轮晋升 ${lc.promoted.length} / 拒绝 ${lc.rejected.length}` : ""}`;
+    const lessons = (s.lessons && s.lessons.items) || [];
+    const hist = s.history || [];
+    const lhtml = lessons.length ? lessons.map((l) => `<div class="skill-box"><b>${esc(l.key)}</b> <span class="tag ${l.status === "open" ? "warn" : "ok"}">${esc(l.status)}</span>
+      <div class="muted">症状：${esc(l.symptom || "")} · 建议：${esc(l.suggestion || "")} · 出现 ${l.count} 次${l.addressed_version ? " · 已修于 v" + l.addressed_version : ""}</div></div>`).join("") : `<div class="empty">还没有教训：去「资料与练习」答题后点「这题判错了」，再回来点「跑一轮」。</div>`;
+    const hhtml = hist.length ? hist.map((h) => `<div class="muted" style="padding:4px 0;border-bottom:1px dashed var(--line)">${esc(String(h.ts || "").slice(0, 19).replace("T", " "))} · ${esc(h.status)}${h.lesson ? " · " + esc(h.lesson) : ""}${h.to ? " · 回滚到 v" + h.to : ""}${h.version ? " · v" + h.version : ""}</div>`).join("") : "";
+    $("evoHistory").innerHTML = `<h3>教训台账</h3>${lhtml}<h3 style="margin-top:12px">最近历史</h3>${hhtml || `<div class="muted">暂无历史</div>`}`;
+  } catch (e) { $("evoBox").textContent = "状态读取失败：" + e.message; }
+}
+
+$("btnEvo").addEventListener("click", async () => {
+  const btn = $("btnEvo"); btn.disabled = true; btn.textContent = "迭代中…";
+  try {
+    const r = await api("/api/evolution/cycle", { method: "POST" });
+    const p = r.iterate.promoted.length, x = r.iterate.rejected.length;
+    toast(p ? `晋升到 v${r.version}：${p} 项改进通过评估门` : (x ? `试了 ${x} 个候选，评估门没放行` : "没有新教训，跳过"));
+    loadEvo();
+  } catch (e) { toast("迭代失败：" + e.message); }
+  btn.disabled = false; btn.textContent = "跑一轮";
+});
+
 (async function init() {
   await health();
   await loadMaterials();
   loadEvo();
+  const first = (location.hash || "").replace("#", "");
+  if (["study", "skills", "assistant", "team", "evo"].includes(first)) switchTab(first);
   setInterval(health, 15000);
 })();
 </script>

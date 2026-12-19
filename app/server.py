@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import dean
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
 from .evolution.policy import PolicyError
@@ -49,6 +50,18 @@ class FeedbackIn(BaseModel):
 
 class RollbackIn(BaseModel):
     version: int
+
+
+class GenerateSkillIn(BaseModel):
+    material_id: str = Field(min_length=1, max_length=64)
+    subject: str = Field(default="", max_length=20)
+    overwrite: bool = False
+
+
+class AskIn(BaseModel):
+    skill: str = Field(min_length=1, max_length=64)
+    mode: str = Field(default="concept", max_length=20)
+    message: str = Field(default="", max_length=500)
 
 
 # 读上传文件：先按上限+1 读，超出直接拒收，避免把超大文件整个吞进内存
@@ -176,6 +189,36 @@ def evolution_rollback(body: RollbackIn):
         return evo.rollback(body.version)
     except PolicyError as exc:
         raise AgentError("BAD_REQUEST", str(exc), 400)
+
+
+# ---------- 院长层：平台总览 / 学科技能 / 学科助手 ----------
+
+@app.get("/api/platform/overview")
+def platform_overview():
+    """专家团视图：6 个专家团分工 + 实时计数 + 最近运行（学生本人是唯一用户）。"""
+    return dean.overview(agent.store, evo.status())
+
+
+@app.get("/api/skills")
+def skills_list():
+    return {"skills": dean.list_skills()}
+
+
+@app.get("/api/skills/{name}")
+def skill_detail(name: str):
+    return dean.get_skill(name)
+
+
+@app.post("/api/skills/generate")
+def skill_generate(body: GenerateSkillIn):
+    """从一份已拆解的资料生成「<学科>学习助手」技能文件。"""
+    return dean.generate_skill(agent.store, body.material_id, body.subject, body.overwrite)
+
+
+@app.post("/api/assistant/ask")
+def assistant_ask(body: AskIn):
+    """学科助手（规则版四模式）：讲概念 / 带做题 / 查漏洞 / 考前串。"""
+    return dean.assistant_reply(agent.store, body.skill, body.mode, body.message)
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
