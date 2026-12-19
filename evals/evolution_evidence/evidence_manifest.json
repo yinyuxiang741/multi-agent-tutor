@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T16:04:49",
+  "generated_at": "2026-12-19T16:28:42",
   "source_dir": "D:\\Users\\2026-10-20-19-02-40\\multi-agent-tutor\\data\\evolution",
   "status_source": "http://127.0.0.1:8765/api/evolution/status",
   "counts": {
@@ -55,12 +55,28 @@
       "sha256_16": "9929d425780d60ea"
     },
     {
-      "name": "evidence_manifest.json",
-      "sha256_16": "0f9013802441b260"
+      "name": "log_task_approve.json",
+      "sha256_16": "434ab3d29b7c93d1"
     },
     {
-      "name": "evolution_report.md",
-      "sha256_16": "d3ca5d6aeacdeabc"
+      "name": "log_task_close.json",
+      "sha256_16": "0e369af9d3a2f120"
+    },
+    {
+      "name": "log_task_create.json",
+      "sha256_16": "a69c0d73963d88f2"
+    },
+    {
+      "name": "log_task_detail.json",
+      "sha256_16": "71f7b52c84ff0160"
+    },
+    {
+      "name": "log_task_id.txt",
+      "sha256_16": "28d8efc003ae122c"
+    },
+    {
+      "name": "log_task_run.json",
+      "sha256_16": "366db555fb301209"
     },
     {
       "name": "rollback_back_to_v2.json",
@@ -114,6 +130,11 @@
   "http_evidence_files": [
     "answer_under_v1.json",
     "answer_under_v2.json",
+    "log_task_approve.json",
+    "log_task_close.json",
+    "log_task_create.json",
+    "log_task_detail.json",
+    "log_task_run.json",
     "rollback_back_to_v2.json",
     "rollback_to_v1.json",
     "round1_cycle.json",
@@ -126,6 +147,7 @@
   "notes": [
     "全部数字由留档文件与状态接口实时读出，不手抄、不预填。",
     "holdout 是独立评测用的保留测试，反思与候选生成阶段不读取。",
-    "本脚本为自评取证，不是第三方评测；金标与第二评分器均为规则/AI 标注，无真人双评。"
+    "本脚本为自评取证，不是第三方评测；金标与第二评分器均为规则/AI 标注，无真人双评。",
+    "files 只锁不可变证据快照；evidence_manifest.json 与 evolution_report.md 是含时间戳的生成物，不列入以免自引用哈希不符。"
   ]
 }

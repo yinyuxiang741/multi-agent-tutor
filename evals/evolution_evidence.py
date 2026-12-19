@@ -60,12 +60,15 @@ def main() -> int:
         "counts": {"episodes": len(episodes), "history": len(history),
                    "versions": sorted(int(v) for v in (state.get("versions") or {}))},
         "status_summary": {k: status.get(k) for k in ("version", "versions", "episodes", "holdout", "last_cycle")},
-        "files": [{"name": p.name, "sha256_16": _sha(p)} for p in sorted(OUT.iterdir()) if p.is_file()],
+        # 清单只锁「不可变证据」；生成物（清单自身 / 进化报告）含时间戳，列入会造成自引用哈希不符
+        "files": [{"name": p.name, "sha256_16": _sha(p)} for p in sorted(OUT.iterdir())
+                  if p.is_file() and p.name not in ("evidence_manifest.json", "evolution_report.md")],
         "http_evidence_files": [p.name for p in http_files],
         "notes": [
             "全部数字由留档文件与状态接口实时读出，不手抄、不预填。",
             "holdout 是独立评测用的保留测试，反思与候选生成阶段不读取。",
             "本脚本为自评取证，不是第三方评测；金标与第二评分器均为规则/AI 标注，无真人双评。",
+            "files 只锁不可变证据快照；evidence_manifest.json 与 evolution_report.md 是含时间戳的生成物，不列入以免自引用哈希不符。",
         ],
     }
     (OUT / "evidence_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

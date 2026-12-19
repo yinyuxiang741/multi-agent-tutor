@@ -19,6 +19,27 @@ sys.path.insert(0, str(ROOT))
 OUT = ROOT / "项目文档.md"
 EV = ROOT / "evals" / "evolution_evidence"
 DB = ROOT / "data" / "agent.db"
+SKILL_NAMES = ("jiaocai-yyx", "dizhixue-yyx", "python-yyx")
+
+
+def _skill_paths() -> list[Path]:
+    """优先读仓库内 skills/ 逐字快照（干净环境/CI 可复跑），缺失才回退本机用户级技能目录。"""
+    local = ROOT / "skills"
+    home = Path.home() / ".workbuddy" / "skills"
+    out = []
+    for name in SKILL_NAMES:
+        p = local / name / "SKILL.md"
+        if not p.is_file():
+            p = home / name / "SKILL.md"
+        if p.is_file():
+            out.append(p)
+    return out
+
+
+def _skill_label(p: Path) -> str:
+    if p.is_relative_to(ROOT):
+        return p.relative_to(ROOT).as_posix()
+    return "~/.workbuddy/skills/" + p.parent.name + "/SKILL.md"
 
 
 def _j(path: Path):
@@ -98,14 +119,17 @@ def main() -> int:
     cal = _j(ROOT / "evals" / "grading_calibration.json")
     manifest = _j(EV / "evidence_manifest.json") if (EV / "evidence_manifest.json").is_file() else {}
     evo_report = (EV / "evolution_report.md").read_text(encoding="utf-8") if (EV / "evolution_report.md").is_file() else ""
+    ce_path = ROOT / "evals" / "clean_env_evidence" / "clean_env_report.json"
+    ce = _j(ce_path) if ce_path.is_file() else {}
     counts = _db_counts()
     n_tests, rc = _tests_count()
     a, b = base["metrics"]["A_script"], base["metrics"]["B_system"]
     fi = base["fault_injection"]
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8").strip()
     endpoints = len(re.findall(r"@app\.(?:get|post|put|delete)\(", (ROOT / "app" / "server.py").read_text(encoding="utf-8")))
-    skills = sorted((Path.home() / ".workbuddy" / "skills").glob("*/SKILL.md"))
-    skills = [p for p in skills if p.parent.name in ("jiaocai-yyx", "dizhixue-yyx", "python-yyx")]
+    skills = _skill_paths()
+    if not skills:
+        raise SystemExit("找不到学科技能 SKILL.md：请检查 skills/ 快照或 ~/.workbuddy/skills/")
 
     D: list[str] = []
     add = D.append
@@ -122,7 +146,7 @@ def main() -> int:
     add("|---|---|---|")
     for i, name, st in [
         (1, "项目说明与个人贡献", "实测"), (2, "全部 Skills 完整提示词及 Tools 源码", "附录 A/B 全文"),
-        (3, "安装、启动、运行与清理", "实测，干净环境记录待补"), (4, "架构图、任务时序图、角色权限及 SOP", "已补"),
+        (3, "安装、启动、运行与清理", "实测（含干净环境启动记录）"), (4, "架构图、任务时序图、角色权限及 SOP", "已补"),
         (5, "sandbox 配置与测试证据", "实测（含 Linux CI）"), (6, "测试、指标及基线对比", "实测"),
         (7, "完整任务日志", "实测导出"), (8, "进化报告（选做）", "两轮真实留档"),
     ]:
@@ -181,6 +205,8 @@ def main() -> int:
     add("python evals/baseline_compare.py       # 4 例固定测试 + 基线对比")
     add("python evals/audit_probe.py; python evals/calibrate_grading.py")
     add("python evals/evolution_evidence.py     # 进化证据快照 + 报告")
+    add("python evals/collect_clean_env_evidence.py  # 汇总干净环境实测证据")
+    add("python evals/check_submission_assets.py     # 证据哈希 + 附录完整性自检")
     add("python evals/build_submission_doc.py   # 复跑本文档")
     add("python run_cli.py evolve status|cycle|rollback --version N")
     add("```")
@@ -191,7 +217,48 @@ def main() -> int:
         "`MULTIAGENT_EVOLUTION_HOLDOUT`。")
     add("**清理**：`POST /api/sandbox/reset` 清理重建作业目录；`data/sandbox/jobs/` 用完即删；"
         "`evals/` 报告可由脚本复跑覆盖；无真实密钥写进本文档。")
-    add("**干净环境实测**：⏳ 待一次全新 venv + 空 `data/` 的启动记录（自查第 7 项，不预填）。")
+    if ce:
+        env, ins, tst, svc, tsk = ce["environment"], ce["install"], ce["tests"], ce["serve"], ce["task"]
+        ev = tsk.get("evidence") or {}
+        rev = tsk.get("review") or {}
+        add("**干净环境实测**（全新 venv + 仓库副本，排除 `data/` 与 `.git`；"
+            "原始日志、HTTP 响应与汇总 JSON 见 `evals/clean_env_evidence/`，由 "
+            "`evals/collect_clean_env_evidence.py` 实时读出，不手抄）：")
+        add("")
+        add("| 项 | 实测值 |")
+        add("|---|---|")
+        add(f"| 解释器 / 平台 | {env['python']} · {env['platform']} |")
+        add(f"| 依赖安装 | 首次失败（`{ins['first_attempt_error']}`）；按 PEP 508 标记修 `requirements.txt` 后成功，"
+            f"共装 {ins['packages']} 个包 |")
+        add(f"| 全量单测 | {tst['ran']} 项，OK（skipped={tst['skipped']}，OCR 真识别用例需可选依赖） |")
+        add(f"| 离线 demo | `run={ce['demo']['run_id']}`，追踪 {ce['demo']['trace_count']} 个工具步骤："
+            f"{' / '.join(ce['demo']['trace_steps'])} |")
+        add(f"| 服务启动 | `{svc['health']}`，llm={svc['llm_mode']}（端口 {env['port']}） |")
+        add(f"| 完整任务链 | `{tsk['id']}` → **{tsk['status']}**；{tsk['event_count']} 条事件；"
+            f"审核 {rev.get('verdict')}（{rev.get('checked_items')} 项检查，硬 {rev.get('hard_count')} / 软 {rev.get('soft_count')}）；"
+            f"{ev.get('kps')} 知识点 / {ev.get('items')} 题；批准 `{tsk['approval_id']}`；指纹 `{tsk['content_hash_16']}` |")
+        add("")
+        add("**任务编号、角色活动、工具调用与错误**（课程「可运行性」要求）：")
+        add("")
+        add(f"- 任务编号：`{tsk['id']}`；运行追踪 `run={ce['demo']['run_id']}`。")
+        add(f"- 角色活动：{tsk['event_count']} 条 `taskflow_events`，动作链 "
+            + " → ".join(str(a[0]) for a in reversed(tsk["actions"]))
+            + "；actor 仅 `student` / `system`，与「批准闸门」一致。")
+        add(f"- 工具调用：demo 追踪 {ce['demo']['trace_count']} 个步骤（"
+            f"{' / '.join(ce['demo']['trace_steps'])}）；任务由 L1 `TaskFlow` 委派，审核由 L2.5 `auditor` 出 "
+            f"{rev.get('verdict')}，证据 `{ev}`。")
+        for e in ce["errors"]:
+            add(f"- 错误 / 降级：{e}")
+        add("")
+        add("**进化评估门阈值**（课程四「质量、成本、延迟及安全阈值」）："
+            f"`max_calls={ce['evolution_status']['thresholds']['max_calls']}`、"
+            f"`max_latency_ms={ce['evolution_status']['thresholds']['max_latency_ms']}`、"
+            f"`max_cost_units={ce['evolution_status']['thresholds']['max_cost_units']}`、"
+            f"`min_kappa={ce['evolution_status']['thresholds']['min_kappa']}`；"
+            "一次候选评测实测 151 次批改调用、约 2.8ms、0 次模型调用（0 成本），全部由代码计数/计时，"
+            "超标即拒绝并写明原因（专项测试 `tests/test_evolution_thresholds.py`）。")
+    else:
+        add("**干净环境实测**：⏳ 未生成 `evals/clean_env_evidence/clean_env_report.json`。")
     add("")
     add("## 四、架构图、任务时序图、角色权限及 SOP")
     add("")
@@ -325,7 +392,7 @@ def main() -> int:
     add("## 附录 A · Skills 完整提示词（全文）")
     add("")
     for p in skills:
-        add(f"### A.{skills.index(p)+1} `{p.parent.name}/SKILL.md`")
+        add(f"### A.{skills.index(p)+1} `{_skill_label(p)}`")
         add("")
         add("````markdown")
         add(p.read_text(encoding="utf-8").rstrip())
@@ -368,6 +435,7 @@ def main() -> int:
     size = OUT.stat().st_size
     print(f"wrote {OUT} ({size/1024:.1f} KB, {len(D)} 行块)")
     print(f"tests={n_tests} rc={rc} skills={len(skills)} tools_files={len(files)} endpoints={endpoints}")
+    print("skills_source=" + ", ".join(_skill_label(p) for p in skills))
     return 0
 
 

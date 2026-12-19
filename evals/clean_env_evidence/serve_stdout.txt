@@ -1,0 +1,17 @@
+INFO:     Started server process [8948]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8799 (Press CTRL+C to quit)
+INFO:     127.0.0.1:52809 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52810 - "POST /api/taskflow/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52813 - "POST /api/taskflow/tasks HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52820 - "POST /api/taskflow/tasks//run HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52821 - "POST /api/taskflow/tasks//approve HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52822 - "POST /api/taskflow/tasks//act HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52823 - "GET /api/taskflow/tasks/ HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:52824 - "GET /api/evolution/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52839 - "POST /api/taskflow/tasks/tf_6d37e4fc40/run HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52840 - "POST /api/taskflow/tasks/tf_6d37e4fc40/approve HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52841 - "POST /api/taskflow/tasks/tf_6d37e4fc40/act HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52842 - "GET /api/taskflow/tasks/tf_6d37e4fc40 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52843 - "GET /api/evolution/status HTTP/1.1" 200 OK

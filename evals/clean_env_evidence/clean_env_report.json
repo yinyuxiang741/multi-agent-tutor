@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-12-19T16:38:11",
+  "environment": {
+    "python": "3.13.14 (main, Jun 11 2026, 04:04:46) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "venv": "全新 venv（不复用 managed venv），仓库副本排除 data/ 与 .git",
+    "port": 8799
+  },
+  "install": {
+    "first_attempt_failed": true,
+    "first_attempt_error": "ERROR: No matching distribution found for rapidocr-onnxruntime>=1.3",
+    "fix": "requirements.txt 用 PEP 508 标记把 OCR 可选依赖限定为 python_version < 3.13",
+    "second_attempt_ok": true,
+    "packages": 38
+  },
+  "demo": {
+    "run_id": "r_fc3cd9814a",
+    "trace_steps": [
+      "material_agent",
+      "question_agent"
+    ],
+    "trace_count": 2
+  },
+  "tests": {
+    "ran": 205,
+    "skipped": 1,
+    "ok": true
+  },
+  "serve": {
+    "health": "ok",
+    "llm_mode": "offline",
+    "llm_online": false
+  },
+  "task": {
+    "id": "tf_6d37e4fc40",
+    "status": "closed",
+    "retry": 0,
+    "evidence": {
+      "kps": 5,
+      "items": 10,
+      "origin": "offline"
+    },
+    "approval_id": "ap_d16d4773a7",
+    "content_hash_16": "99cccbc97a1743b4",
+    "event_count": 7,
+    "actions": [
+      [
+        "close",
+        "delivered",
+        "closed",
+        "student"
+      ],
+      [
+        "approve",
+        "delivered",
+        "delivered",
+        "student"
+      ],
+      [
+        "pass",
+        "reviewing",
+        "delivered",
+        "system"
+      ],
+      [
+        "submit",
+        "executing",
+        "reviewing",
+        "system"
+      ],
+      [
+        "execute",
+        "planning",
+        "executing",
+        "system"
+      ],
+      [
+        "plan",
+        "received",
+        "planning",
+        "system"
+      ],
+      [
+        "create",
+        null,
+        "received",
+        "student"
+      ]
+    ],
+    "review": {
+      "verdict": "pass",
+      "hard_count": 0,
+      "soft_count": 0,
+      "checked_items": 10,
+      "summary": "审核通过：全部检查项合格",
+      "origin": "rule",
+      "model_used": false
+    }
+  },
+  "evolution_status": {
+    "version": 1,
+    "thresholds": {
+      "max_calls": 200,
+      "max_latency_ms": 1000,
+      "max_cost_units": 0.0,
+      "min_kappa": 0.75
+    }
+  },
+  "errors": [
+    "首次 pip install 因 rapidocr-onnxruntime>=1.3 在 Python 3.13 无可用版本而失败（已按 PEP 508 标记修复）",
+    "OCR 为可选依赖，Python 3.13 环境跳过；docparse.py 延迟导入，读图时返回 OCR_UNAVAILABLE 降级",
+    "干净环境单测 skipped=1（OCR 真识别用例需要中文字体与 OCR 包）"
+  ],
+  "sources": [
+    "demo_stdout.txt",
+    "evolution_status.json",
+    "health.json",
+    "pip_freeze.txt",
+    "pip_install.log",
+    "pip_install_first_attempt.log",
+    "python_version.txt",
+    "serve_stdout.txt",
+    "task_approve.json",
+    "task_close.json",
+    "task_create.json",
+    "task_detail.json",
+    "task_id.txt",
+    "task_run.json",
+    "unit_stdout.txt"
+  ]
+}

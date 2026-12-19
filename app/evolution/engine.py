@@ -169,7 +169,7 @@ class EvolutionEngine:
                         if v.get("status") == "open"
                         and (v.get("action") or {}).get("type") in ("add_synonym", "add_clause_equiv", "tune")]
         open_lessons.sort(key=lambda x: (-int(x.get("count", 0)), x.get("last_seen") or ""))
-        promoted, rejected = [], []
+        promoted, rejected, metrics_seen = [], [], []
         for les in open_lessons[:max_candidates]:
             base = self.current_policy()
             try:
@@ -183,6 +183,7 @@ class EvolutionEngine:
                                               holdout_items=self._holdout_items())
             row = {"ts": _now(), "lesson": les["key"], "action": les["action"], "candidate": cand,
                    "gate": res, "holdout": res.get("holdout"),
+                   "thresholds": res.get("thresholds"),
                    "status": "promoted" if res["accepted"] else "rejected"}
             if res["accepted"]:
                 new_v = max(int(v) for v in self.state["versions"]) + 1
@@ -200,6 +201,7 @@ class EvolutionEngine:
                 if les["attempts"] >= MAX_ATTEMPTS:
                     les["status"] = "rejected"
                 rejected.append({"key": les["key"], "reasons": res["reasons"]})
+            metrics_seen.append(res.get("thresholds", {}).get("metrics"))
             _append_jsonl(self._history_file, row)
         hi = self._holdout_items()
         hcur = gate_mod.evaluate_policy(self.current_policy(), hi) if hi else None
@@ -209,7 +211,9 @@ class EvolutionEngine:
                                     "version": self.state["current_version"],
                                     "holdout": ({"n": hcur["n"], "kappa": hcur["kappa"],
                                                  "correct": hcur["correct"],
-                                                 "min_kappa": gate_mod.MIN_KAPPA} if hcur else None)}
+                                                 "min_kappa": gate_mod.MIN_KAPPA} if hcur else None),
+                                    "thresholds": {"limits": gate_mod.threshold_limits(),
+                                                   "metrics": [m for m in metrics_seen if m]}}
         self._save()
         return {"tested": len(promoted) + len(rejected), "promoted": promoted, "rejected": rejected}
 
@@ -267,5 +271,6 @@ class EvolutionEngine:
                                                          "status", "attempts", "last_reject")} for l in lessons[:10]]},
             "last_cycle": self.state.get("last_cycle"),
             "holdout": holdout,
+            "thresholds": gate_mod.threshold_limits(),
             "history": _read_jsonl(self._history_file)[-5:],
         }

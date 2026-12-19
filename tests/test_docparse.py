@@ -1,6 +1,7 @@
 """文档解析子智能体测试：PDF / Word / PPTX / Excel / 图片OCR / 文本 / HTML / CSV + 上传接口。"""
 from __future__ import annotations
 
+import importlib.util
 import io
 import sqlite3
 import sys
@@ -171,7 +172,8 @@ class DocParseTest(unittest.TestCase):
         self.assertIn("函数是代码块。", r["text"])
         self.assertEqual(r["meta"]["lines"], 2)
 
-    @unittest.skipUnless(CJK_FONT, "本机没有中文字体，跳过 OCR 真识别测试")
+    @unittest.skipUnless(CJK_FONT and importlib.util.find_spec("rapidocr_onnxruntime") is not None,
+                         "本机没有中文字体或未装 OCR 可选依赖，跳过 OCR 真识别测试")
     def test_image_ocr(self):
         r = docparse.parse_file("截图.png", make_png())
         self.assertEqual(r["kind"], "image")

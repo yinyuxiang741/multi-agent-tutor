@@ -1,6 +1,6 @@
 # 进化报告（提交清单第 8 项 · 选做）
 
-> 取证时间 2026-12-19T16:04:49；来源 `data/evolution/`，全部数字由 `evals/evolution_evidence.py` 实时读出。
+> 取证时间 2026-12-19T16:28:42；来源 `data/evolution/`，全部数字由 `evals/evolution_evidence.py` 实时读出。
 
 ## 闭环与边界
 

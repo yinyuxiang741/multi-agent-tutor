@@ -5,14 +5,20 @@
   2. Golden Set 零回退：原来判对的题，候选策略下仍然判对；
   3. Golden Set 正确数不低于基线，且加权 κ ≥ 0.75；
   4. 没有目标题时，必须至少多对 1 题（没有提升就不改）；
-  5. 传入 holdout_items 时，留出集零回退、正确数不降、κ ≥ 0.75。
+  5. 传入 holdout_items 时，留出集零回退、正确数不降、κ ≥ 0.75；
+  6. 成本 / 延迟 / 调用次数阈值：一次候选评测的代码计数不超上限。
 
 **独立评测边界**：holdout_items 只在本评估门里被读取，反思模块（reflect.py）与
 候选生成（policy.apply_action）都拿不到它——课程「不向改进模块开放的保留测试」。
+
+**成本口径**：批改走 app/offline_nlp.py 的纯规则函数，模型调用次数恒为 0，故
+cost_units = model_calls × 单价 = 0；不虚构单价。三项指标全部由代码计数/计时，
+不交给模型回忆；阈值是设定的上限（来自实测留痕 + 余量），不是评测结果。
 """
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 from .. import offline_nlp as off
@@ -20,8 +26,19 @@ from .policy import validate_policy
 
 LEVEL = {"wrong": 0, "partial": 1, "correct": 2}
 MIN_KAPPA = 0.75
+# 质量、成本、延迟及安全阈值（课程四）：上限来自一次候选评测的实测计数 + 余量
+# 本机实测：一次候选评测 150 次批改调用、约 2.8ms（Golden 60 + 留出 15，各评两次）
+MAX_CALLS = 200          # 150 + 50 余量：候选不得让评测规模膨胀
+MAX_LATENCY_MS = 1000    # SLA 上限，含慢速 CI 余量；实测约 2.8ms
+MAX_COST_UNITS = 0.0     # 规则批改零模型调用，不许引入付费调用
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_HOLDOUT = ROOT / "evals" / "grading_holdout.json"
+
+
+def threshold_limits() -> dict:
+    """评估门的三项硬上限，供状态接口与文档读取，避免两处各写一份。"""
+    return {"max_calls": MAX_CALLS, "max_latency_ms": MAX_LATENCY_MS,
+            "max_cost_units": MAX_COST_UNITS, "min_kappa": MIN_KAPPA}
 
 
 def load_golden(path: str | Path) -> list[dict]:
@@ -61,11 +78,13 @@ def weighted_kappa(gold: list[int], got: list[int], k: int = 3) -> float | None:
     return round(1 - obs / exp, 4)
 
 
-def evaluate_policy(policy: dict, items: list[dict]) -> dict:
+def evaluate_policy(policy: dict, items: list[dict], counter: list | None = None) -> dict:
     policy = validate_policy(policy)
     gold_y, got_y, errors, correct_ids, wrong_ids = [], [], [], [], []
     for it in items:
         q = _question_of(it)
+        if counter is not None:
+            counter[0] += 1
         got = verdict_of(q, it.get("student_answer", ""), policy)
         gold = it["gold"]["verdict"]
         gold_y.append(LEVEL.get(gold, 0))
@@ -90,10 +109,13 @@ def evaluate_policy(policy: dict, items: list[dict]) -> dict:
 
 def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
                        target_case: dict | None = None, min_kappa: float = MIN_KAPPA,
-                       holdout_items: list[dict] | None = None) -> dict:
+                       holdout_items: list[dict] | None = None,
+                       metrics_override: dict | None = None) -> dict:
+    t0 = time.perf_counter()
+    counter = [0]
     candidate = validate_policy(candidate)
-    base = evaluate_policy(baseline, items)
-    cand = evaluate_policy(candidate, items)
+    base = evaluate_policy(baseline, items, counter)
+    cand = evaluate_policy(candidate, items, counter)
     base_ok = set(base["correct_ids"])
     cand_ok = set(cand["correct_ids"])
     regressions = sorted(base_ok - cand_ok)
@@ -101,6 +123,7 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
 
     target = None
     if target_case:
+        counter[0] += 1
         got = verdict_of(target_case["question"], target_case.get("student_answer", ""), candidate)
         target = {"want": "correct", "got": got, "ok": got == "correct"}
 
@@ -119,8 +142,8 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
     # 独立保留测试：只读评估，永不回流到反思/候选生成
     holdout = None
     if holdout_items:
-        hb = evaluate_policy(baseline, holdout_items)
-        hc = evaluate_policy(candidate, holdout_items)
+        hb = evaluate_policy(baseline, holdout_items, counter)
+        hc = evaluate_policy(candidate, holdout_items, counter)
         h_reg = sorted(set(hb["correct_ids"]) - set(hc["correct_ids"]))
         h_gain = sorted(set(hc["correct_ids"]) - set(hb["correct_ids"]))
         h_reasons: list[str] = []
@@ -143,6 +166,25 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
             "note": "κ 为 None（边际集中在单一类别）时只判零回退与正确数，不冒充通过 κ 门槛",
         }
 
+    # 成本 / 延迟 / 调用次数：代码计数与计时，阈值超标即拒绝（课程四「设置质量、成本、延迟及安全阈值」）
+    metrics = {"calls": counter[0],
+               "latency_ms": round((time.perf_counter() - t0) * 1000, 3),
+               "model_calls": 0, "cost_units": 0.0}
+    if metrics_override:
+        metrics.update({k: v for k, v in metrics_override.items() if k in metrics})
+    limits = threshold_limits()
+    violations = []
+    if metrics["calls"] > limits["max_calls"]:
+        violations.append(f"调用次数超限：{metrics['calls']} > {limits['max_calls']}")
+    if metrics["latency_ms"] > limits["max_latency_ms"]:
+        violations.append(f"延迟超限：{metrics['latency_ms']}ms > {limits['max_latency_ms']}ms")
+    if metrics["cost_units"] > limits["max_cost_units"]:
+        violations.append(f"成本超限：{metrics['cost_units']} > {limits['max_cost_units']}")
+    reasons.extend(violations)
+    thresholds = {"limits": limits, "metrics": metrics, "violations": violations,
+                  "pass": not violations,
+                  "note": "规则批改不调模型，cost_units 恒为 0；metrics_override 仅供测试注入"}
+
     return {
         "accepted": not reasons,
         "reasons": reasons,
@@ -152,4 +194,5 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
         "regressions": regressions,
         "target": target,
         "holdout": holdout,
+        "thresholds": thresholds,
     }
