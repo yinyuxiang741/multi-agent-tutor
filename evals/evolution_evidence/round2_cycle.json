@@ -1,0 +1,1 @@
+{"reflect":{"scanned":1,"touched":1,"open":1,"total_lessons":2},"iterate":{"tested":1,"promoted":[],"rejected":[{"key":"grader.partial_min_ratio","reasons":["Golden Set 回退 2 题：G-034, G-053","正确数下降：60 → 58"]}]},"version":2,"policy":{"grader":{"synonyms_extra":[],"partial_min_ratio":0.5,"clause_equivalents":[["print显示内容","print负责把内容显示到屏幕上"]]}}}

@@ -1,10 +1,14 @@
-"""评估门：候选策略只有在 Golden Set 上“只升不降”才允许晋升。
+"""评估门：候选策略只有在 Golden Set 与保留测试上“只升不降”才允许晋升。
 
 接受条件（全部满足）：
   1. 投诉题（target_case）修好了：用候选策略重判，verdict 变成 correct；
   2. Golden Set 零回退：原来判对的题，候选策略下仍然判对；
   3. Golden Set 正确数不低于基线，且加权 κ ≥ 0.75；
-  4. 没有目标题时，必须至少多对 1 题（没有提升就不改）。
+  4. 没有目标题时，必须至少多对 1 题（没有提升就不改）；
+  5. 传入 holdout_items 时，留出集零回退、正确数不降、κ ≥ 0.75。
+
+**独立评测边界**：holdout_items 只在本评估门里被读取，反思模块（reflect.py）与
+候选生成（policy.apply_action）都拿不到它——课程「不向改进模块开放的保留测试」。
 """
 from __future__ import annotations
 
@@ -16,12 +20,19 @@ from .policy import validate_policy
 
 LEVEL = {"wrong": 0, "partial": 1, "correct": 2}
 MIN_KAPPA = 0.75
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_HOLDOUT = ROOT / "evals" / "grading_holdout.json"
 
 
 def load_golden(path: str | Path) -> list[dict]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     items = data.get("items") if isinstance(data, dict) else data
     return list(items or [])
+
+
+def load_holdout(path: str | Path = DEFAULT_HOLDOUT) -> list[dict]:
+    """保留测试：与 Golden Set 同构，只读，不参与反思与候选生成。"""
+    return load_golden(path)
 
 
 def _question_of(item: dict) -> dict:
@@ -78,7 +89,8 @@ def evaluate_policy(policy: dict, items: list[dict]) -> dict:
 
 
 def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
-                       target_case: dict | None = None, min_kappa: float = MIN_KAPPA) -> dict:
+                       target_case: dict | None = None, min_kappa: float = MIN_KAPPA,
+                       holdout_items: list[dict] | None = None) -> dict:
     candidate = validate_policy(candidate)
     base = evaluate_policy(baseline, items)
     cand = evaluate_policy(candidate, items)
@@ -104,6 +116,33 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
     if target is None and not gains:
         reasons.append("没有带来任何提升")
 
+    # 独立保留测试：只读评估，永不回流到反思/候选生成
+    holdout = None
+    if holdout_items:
+        hb = evaluate_policy(baseline, holdout_items)
+        hc = evaluate_policy(candidate, holdout_items)
+        h_reg = sorted(set(hb["correct_ids"]) - set(hc["correct_ids"]))
+        h_gain = sorted(set(hc["correct_ids"]) - set(hb["correct_ids"]))
+        h_reasons: list[str] = []
+        if h_reg:
+            h_reasons.append(f"留出集回退 {len(h_reg)} 题：{', '.join(h_reg[:5])}")
+        if hc["correct"] < hb["correct"]:
+            h_reasons.append(f"留出集正确数下降：{hb['correct']} → {hc['correct']}")
+        if hc["kappa"] is not None and hc["kappa"] < min_kappa:
+            h_reasons.append(f"留出集 κ 低于门禁：{hc['kappa']} < {min_kappa}")
+        reasons.extend(h_reasons)
+        holdout = {
+            "n": hc["n"],
+            "baseline": {k: hb[k] for k in ("n", "correct", "accuracy", "kappa")},
+            "candidate": {k: hc[k] for k in ("n", "correct", "accuracy", "kappa")},
+            "kappa": hc["kappa"],
+            "min_kappa": min_kappa,
+            "regressions": h_reg,
+            "gains": h_gain,
+            "pass": not h_reasons,
+            "note": "κ 为 None（边际集中在单一类别）时只判零回退与正确数，不冒充通过 κ 门槛",
+        }
+
     return {
         "accepted": not reasons,
         "reasons": reasons,
@@ -112,4 +151,5 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
         "gains": gains,
         "regressions": regressions,
         "target": target,
+        "holdout": holdout,
     }

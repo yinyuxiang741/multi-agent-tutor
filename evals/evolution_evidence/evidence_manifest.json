@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-12-19T16:04:49",
+  "source_dir": "D:\\Users\\2026-10-20-19-02-40\\multi-agent-tutor\\data\\evolution",
+  "status_source": "http://127.0.0.1:8765/api/evolution/status",
+  "counts": {
+    "episodes": 2,
+    "history": 4,
+    "versions": [
+      1,
+      2
+    ]
+  },
+  "status_summary": {
+    "version": 2,
+    "versions": [
+      1,
+      2
+    ],
+    "episodes": 2,
+    "holdout": {
+      "path": "D:\\Users\\2026-10-20-19-02-40\\multi-agent-tutor\\evals\\grading_holdout.json",
+      "n": 15,
+      "kappa": 0.8611,
+      "min_kappa": 0.75,
+      "kappa_available": true,
+      "correct": 13,
+      "baseline_correct": 13,
+      "regressions": [],
+      "pass": true,
+      "note": "只读独立评测；不参与反思与候选生成；κ 为 None（边际集中）时只判零回退与正确数"
+    },
+    "last_cycle": {
+      "ts": "2026-12-19T16:03:38",
+      "tested": 1,
+      "promoted": [],
+      "rejected": [
+        "grader.partial_min_ratio"
+      ],
+      "version": 2,
+      "holdout": {
+        "n": 15,
+        "kappa": 0.8611,
+        "correct": 13,
+        "min_kappa": 0.75
+      }
+    }
+  },
+  "files": [
+    {
+      "name": "answer_under_v1.json",
+      "sha256_16": "cbf47b8732792135"
+    },
+    {
+      "name": "answer_under_v2.json",
+      "sha256_16": "9929d425780d60ea"
+    },
+    {
+      "name": "evidence_manifest.json",
+      "sha256_16": "0f9013802441b260"
+    },
+    {
+      "name": "evolution_report.md",
+      "sha256_16": "d3ca5d6aeacdeabc"
+    },
+    {
+      "name": "rollback_back_to_v2.json",
+      "sha256_16": "0915221ad5dc422d"
+    },
+    {
+      "name": "rollback_to_v1.json",
+      "sha256_16": "3f477a985c9c91bc"
+    },
+    {
+      "name": "round1_cycle.json",
+      "sha256_16": "c80e7f4019a93d71"
+    },
+    {
+      "name": "round1_feedback.json",
+      "sha256_16": "85b3a769831cf498"
+    },
+    {
+      "name": "round1_status.json",
+      "sha256_16": "d84c28cc182f4e38"
+    },
+    {
+      "name": "round2_cycle.json",
+      "sha256_16": "1cf796bd8f2a2e9e"
+    },
+    {
+      "name": "round2_feedback.json",
+      "sha256_16": "7595872d4d68c007"
+    },
+    {
+      "name": "round2_status.json",
+      "sha256_16": "048f867c6574295c"
+    },
+    {
+      "name": "snapshot_episodes.json",
+      "sha256_16": "19c26da56c5232bb"
+    },
+    {
+      "name": "snapshot_history.json",
+      "sha256_16": "1e449f0f07277673"
+    },
+    {
+      "name": "snapshot_state.json",
+      "sha256_16": "5e53880da0f7812d"
+    },
+    {
+      "name": "snapshot_status.json",
+      "sha256_16": "a64a2c1da18c24ff"
+    }
+  ],
+  "http_evidence_files": [
+    "answer_under_v1.json",
+    "answer_under_v2.json",
+    "rollback_back_to_v2.json",
+    "rollback_to_v1.json",
+    "round1_cycle.json",
+    "round1_feedback.json",
+    "round1_status.json",
+    "round2_cycle.json",
+    "round2_feedback.json",
+    "round2_status.json"
+  ],
+  "notes": [
+    "全部数字由留档文件与状态接口实时读出，不手抄、不预填。",
+    "holdout 是独立评测用的保留测试，反思与候选生成阶段不读取。",
+    "本脚本为自评取证，不是第三方评测；金标与第二评分器均为规则/AI 标注，无真人双评。"
+  ]
+}

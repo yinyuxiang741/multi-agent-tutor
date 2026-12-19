@@ -3,6 +3,11 @@ data/*.db
 data/*.db-*
 data/*.log
 
+# 运行期进化/沙箱留档（证据快照已落到 evals/evolution_evidence/）
+data/evolution/
+data/sandbox/
+data/evolution.backup-*/
+
 # Python
 __pycache__/
 *.py[cod]

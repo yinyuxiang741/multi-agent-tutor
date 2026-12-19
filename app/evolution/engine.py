@@ -28,6 +28,7 @@ from .policy import (DEFAULT_POLICY, PolicyError, apply_action, default_policy,
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = ROOT / "data" / "evolution"
 DEFAULT_GOLDEN = ROOT / "evals" / "grading_golden_set.json"
+DEFAULT_HOLDOUT = ROOT / "evals" / "grading_holdout.json"
 MAX_CANDIDATES = 3
 MAX_ATTEMPTS = 2
 
@@ -57,11 +58,15 @@ def _append_jsonl(path: Path, row: dict) -> None:
 
 
 class EvolutionEngine:
-    def __init__(self, base_dir: str | Path | None = None, golden_path: str | Path | None = None):
+    def __init__(self, base_dir: str | Path | None = None, golden_path: str | Path | None = None,
+                 holdout_path: str | Path | None = None):
         d = base_dir or os.environ.get("MULTIAGENT_EVOLUTION_DIR") or DEFAULT_DIR
         self.dir = Path(d)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.golden = Path(golden_path or DEFAULT_GOLDEN)
+        # 保留测试只由评估门读取；reflect/apply_action 全程不接触 self.holdout
+        self.holdout = Path(holdout_path or os.environ.get("MULTIAGENT_EVOLUTION_HOLDOUT")
+                            or DEFAULT_HOLDOUT)
         self._state_file = self.dir / "state.json"
         self._episodes_file = self.dir / "episodes.jsonl"
         self._history_file = self.dir / "history.jsonl"
@@ -151,6 +156,11 @@ class EvolutionEngine:
             return []
         return gate_mod.load_golden(self.golden)
 
+    def _holdout_items(self) -> list[dict]:
+        if not self.holdout.is_file():
+            return []
+        return gate_mod.load_holdout(self.holdout)
+
     def iterate(self, max_candidates: int = MAX_CANDIDATES) -> dict:
         items = self._items()
         if not items:
@@ -169,9 +179,11 @@ class EvolutionEngine:
                 les["last_reject"] = [str(exc)]
                 rejected.append({"key": les["key"], "reason": str(exc)})
                 continue
-            res = gate_mod.evaluate_candidate(cand, base, items, target_case=les.get("target_case"))
+            res = gate_mod.evaluate_candidate(cand, base, items, target_case=les.get("target_case"),
+                                              holdout_items=self._holdout_items())
             row = {"ts": _now(), "lesson": les["key"], "action": les["action"], "candidate": cand,
-                   "gate": res, "status": "promoted" if res["accepted"] else "rejected"}
+                   "gate": res, "holdout": res.get("holdout"),
+                   "status": "promoted" if res["accepted"] else "rejected"}
             if res["accepted"]:
                 new_v = max(int(v) for v in self.state["versions"]) + 1
                 self.state["versions"][str(new_v)] = cand
@@ -189,10 +201,15 @@ class EvolutionEngine:
                     les["status"] = "rejected"
                 rejected.append({"key": les["key"], "reasons": res["reasons"]})
             _append_jsonl(self._history_file, row)
+        hi = self._holdout_items()
+        hcur = gate_mod.evaluate_policy(self.current_policy(), hi) if hi else None
         self.state["last_cycle"] = {"ts": _now(), "tested": len(promoted) + len(rejected),
                                     "promoted": [p["key"] for p in promoted],
                                     "rejected": [r["key"] for r in rejected],
-                                    "version": self.state["current_version"]}
+                                    "version": self.state["current_version"],
+                                    "holdout": ({"n": hcur["n"], "kappa": hcur["kappa"],
+                                                 "correct": hcur["correct"],
+                                                 "min_kappa": gate_mod.MIN_KAPPA} if hcur else None)}
         self._save()
         return {"tested": len(promoted) + len(rejected), "promoted": promoted, "rejected": rejected}
 
@@ -222,6 +239,21 @@ class EvolutionEngine:
             by_kind.setdefault(e.get("kind", "?"), []).append(float(e.get("reward", 0)))
             grades[e.get("grade", "D")] = grades.get(e.get("grade", "D"), 0) + 1
         lessons = sorted(self.state["lessons"].values(), key=lambda x: (-int(x.get("count", 0)), x["key"]))
+        hi = self._holdout_items()
+        hcur = gate_mod.evaluate_policy(self.current_policy(), hi) if hi else None
+        hbase = gate_mod.evaluate_policy(default_policy(), hi) if hi else None
+        holdout = None
+        if hcur and hbase:
+            # 与 gate.py 的 holdout.pass 同口径：κ 不可判定时不冒充通过 κ 门槛，只判零回退
+            h_reg = set(hbase["correct_ids"]) - set(hcur["correct_ids"])
+            kappa_ok = hcur["kappa"] is None or hcur["kappa"] >= gate_mod.MIN_KAPPA
+            holdout = {"path": str(self.holdout), "n": hcur["n"],
+                       "kappa": hcur["kappa"], "min_kappa": gate_mod.MIN_KAPPA,
+                       "kappa_available": hcur["kappa"] is not None,
+                       "correct": hcur["correct"], "baseline_correct": hbase["correct"],
+                       "regressions": sorted(h_reg),
+                       "pass": bool(kappa_ok and hcur["correct"] >= hbase["correct"] and not h_reg),
+                       "note": "只读独立评测；不参与反思与候选生成；κ 为 None（边际集中）时只判零回退与正确数"}
         return {
             "version": self.state["current_version"],
             "versions": sorted(int(v) for v in self.state["versions"]),
@@ -234,5 +266,6 @@ class EvolutionEngine:
                         "items": [{k: l.get(k) for k in ("key", "symptom", "suggestion", "action", "count",
                                                          "status", "attempts", "last_reject")} for l in lessons[:10]]},
             "last_cycle": self.state.get("last_cycle"),
+            "holdout": holdout,
             "history": _read_jsonl(self._history_file)[-5:],
         }

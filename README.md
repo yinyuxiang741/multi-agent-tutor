@@ -81,7 +81,7 @@ python run_cli.py serve --port 8765
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-**186 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
+**196 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_evolution_holdout.py` 10 项（保留测试门槛 / 只读 / κ 口径一致 / 引擎留痕）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
 
 新增解析能力后，建议同时跑审计探针与校准门禁：`python evals/audit_probe.py`、`python evals/calibrate_grading.py`。
 课程要求的 4 例固定测试与脚本基线对比：`python evals/baseline_compare.py`（真实取数，写 `evals/fixed_cases.json`、`evals/baseline_report.json`、`evals/fixed_tests.md`），见第十三节。
@@ -90,7 +90,8 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 ```
 multi-agent-tutor/
-├── run_cli.py              命令行入口（demo / file / serve）
+├── run_cli.py              命令行入口（demo / file / serve / evolve）
+├── 项目文档.md             课程提交用唯一项目文档（8 项清单 + 附录 A/B 全文）
 ├── app/
 │   ├── contracts.py        校验与错误码
 │   ├── offline_nlp.py      离线规则：抽取 / 出题 / 批改 / 规划 / 讲解
@@ -105,8 +106,8 @@ multi-agent-tutor/
 │   ├── taskflow.py         L1 治理层：任务状态机 + 审批闸门 + 审核—返工闭环
 │   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表 + PERMISSIONS 权限声明）
 │   └── static/index.html   单页工作台（十个视图）
-├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow（186 项）
-├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比 + POSIX 沙箱探针校验
+├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow / test_evolution_holdout（196 项）
+├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比 + POSIX 沙箱探针校验 + evolution_evidence.py / build_submission_doc.py + evolution_evidence/ 证据
 ├── .github/workflows/      ci.yml（test job：单测 + 校准门禁 + 审计探针；sandbox-posix job：隔离三测 + 基线脚本 + rlimit 断言）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
 └── data/                   运行数据库（自动生成，不入库）
@@ -178,17 +179,18 @@ multi-agent-tutor/
 ### 反思与评估门 `app/evolution/reflect.py` / `gate.py`
 
 - 反思规则（按优先级）：编造引文 → 建议；学生投诉（简答）→ 同义对 / 整句等价 / 调阈值；学生点没用 → 建议；降级运行 → 建议；新产出采纳率低 → 建议。
-- 评估门（全部满足才晋升）：① 投诉题用候选策略重判变成 `correct`；② Golden Set 原来对的题零回退；③ 正确数不低于基线且加权 κ ≥ 0.75；④ 没有目标题时必须多对至少 1 题。
+- 评估门（全部满足才晋升）：① 投诉题用候选策略重判变成 `correct`；② Golden Set 原来对的题零回退；③ 正确数不低于基线且加权 κ ≥ 0.75；④ 没有目标题时必须多对至少 1 题；⑤ **独立留出集**（`evals/grading_holdout.json`，N=15、κ=0.8611）零回退、正确数不降、κ ≥ 0.75。改进模块（`reflect` / 候选生成）不读 holdout，只在 `gate.evaluate_candidate` 里被只读评估；κ 口径与 `evals/calibrate_grading.py` 一致。
 - 拒绝也留痕：`history.jsonl` 记录每次候选的策略与拒绝原因；同一教训累计 2 次未通过则标 `rejected`，再次被投诉会重新打开。
 
 ### 落盘与接口
 
+- 2026-12-19 真实留档：两轮 `POST /api/evolution/feedback` + `/cycle`（第 1 轮 `add_clause_equiv` 晋升到版本 2，第 2 轮 `tune` 因 Golden Set 回退 2 题被拒），另做两次 `rollback` 演练；同一作答在版本 1 判 `wrong`、版本 2 判 `correct`。证据与生成方式见第十五节。
 - 状态目录 `data/evolution/`（`MULTIAGENT_EVOLUTION_DIR` 可覆盖）：`state.json`（当前版本 + 全部历史版本 + 教训台账）、`episodes.jsonl`（奖励记录，只追加）、`history.jsonl`（晋升/拒绝/回滚，只追加）。
 - `GET /api/evolution/status` · `POST /api/evolution/feedback`（`useful|useless|dispute`）· `POST /api/evolution/cycle` · `POST /api/evolution/rollback`（`{version}`）。
 - CLI：`python run_cli.py evolve status | cycle | rollback --version N`（可加 `--json`、`--dir`）。
 - 批改子智能体（`app/agents/grader_agent.py`）每次批改读当前生效策略；没跑过迭代时就是默认规则，与旧版行为一致。
 - 工作台左侧「自我迭代」卡片显示当前版本、奖励记录数、待处理教训数；「跑一轮」触发反思 + 迭代；批改结果下方有「有用 / 这题判错了」反馈按钮。
-- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），落地当时全量 100 项（现为 186 项，见第四节）。
+- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），落地当时全量 100 项（现为 196 项，见第四节）。
 
 
 ## 九、统一平台（院长层 `app/dean.py`）
@@ -210,7 +212,7 @@ multi-agent-tutor/
 - **技能文件**：读写目录 `~/.workbuddy/skills`（`MULTIAGENT_SKILLS_DIR` 可覆盖）；生成的 SKILL.md 沿用 `jiaocai-yyx` 的 12 节模板，description 不带触发词、写明仅显式 `@skill` 加载；同名已存在返回 409 `SKILL_EXISTS`，需 `overwrite=true`；知识点 <3 返回 400 `TOO_THIN`。
 - **学科助手四模式**：讲概念（匹配知识点 / 技能知识地图 → 一句话 + 原文依据 + 容易错 + 轮到你）；带做题（按主题抽题，只返回公开字段，不含答案）；查漏洞（按掌握度排出最该补的 3~5 个点）；考前串（技能的知识地图 + 断点 + 失分点）。
 - **路径与健壮**：技能名只允许 `[A-Za-z0-9_\-\u4e00-\u9fff]{1,64}`，防目录穿越。
-- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），落地当时全量 113 项（现为 186 项，见第四节）。
+- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），落地当时全量 113 项（现为 196 项，见第四节）。
 
 
 ## 十、融合：把两套系统炼成一套（`app/fusion.py` + 11 个子智能体）
@@ -257,7 +259,7 @@ multi-agent-tutor/
 
 ### 测试与验证
 
-- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；`tests/test_sandbox.py` 21 项（隔离三测、子进程解析、凭据隔离、清理重建、作业留痕与 HTTP）；`tests/test_taskflow.py` 27 项（审核层三类判定、状态迁移守卫、返工上限、审批指纹、人工接管、审核—返工—再审核闭环、权限声明、HTTP）；全量 **186 项通过**；审计探针 10.00 PASS（架构探针已跟进沙箱层，按 6 个原始子智能体统计，属内部自评，不能对照课程评分表）。
+- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；`tests/test_sandbox.py` 21 项（隔离三测、子进程解析、凭据隔离、清理重建、作业留痕与 HTTP）；`tests/test_taskflow.py` 27 项（审核层三类判定、状态迁移守卫、返工上限、审批指纹、人工接管、审核—返工—再审核闭环、权限声明、HTTP）；全量 **当时 186 项通过**；审计探针 10.00 PASS（架构探针已跟进沙箱层，按 6 个原始子智能体统计，属内部自评，不能对照课程评分表）。
 - 用 Edge（playwright-core 无头）在 8765 上实测：展开卡片 → Enter 发问 → 轮数变 1 → 「⤢ 放大」进全屏层（卡宽 1040px、无横向溢出、背景锁滚）→ 放大态继续发问 → 「⤡ 恢复」回到列表第 1 位且按钮复原 → 刷新后 4 条消息仍在（2 轮）→ 全部展开/收起 → Esc 关放大 → 切视图不残留放大层；JS 报错 0。
 
 ## 十一、安全隔离：Sandbox（`app/sandbox.py` + `app/sandbox_worker.py`）
@@ -338,7 +340,7 @@ multi-agent-tutor/
 
 ### 测试与验收
 
-- `tests/test_taskflow.py` 27 项：审核层三类判定（伪造引文 `fail`、缺解析 `rework`、干净产物 `pass`）、非法迁移 409、无证据送审 `NO_EXECUTION_EVIDENCE`、无结论放行 `REVIEW_NOT_PASSED`、返工上限后接管、批准前关闭 403、改内容后 409、只能删已取消、超时重试上限、主动停止、**审核—返工—再审核**（第一次给软问题、第二次通过，事件里 2 次 `submit` + 1 次 `rework`）、硬违规转人工、权限声明、HTTP 往返与页面含第十视图。全量 **186 项通过**，审计探针 10.00 PASS。
+- `tests/test_taskflow.py` 27 项：审核层三类判定（伪造引文 `fail`、缺解析 `rework`、干净产物 `pass`）、非法迁移 409、无证据送审 `NO_EXECUTION_EVIDENCE`、无结论放行 `REVIEW_NOT_PASSED`、返工上限后接管、批准前关闭 403、改内容后 409、只能删已取消、超时重试上限、主动停止、**审核—返工—再审核**（第一次给软问题、第二次通过，事件里 2 次 `submit` + 1 次 `rework`）、硬违规转人工、权限声明、HTTP 往返与页面含第十视图。全量 **当时 186 项通过**，审计探针 10.00 PASS。
 - Edge 无头真实点击：填资料 → 「受理并跑闭环」→ 审核 `pass`、5 个知识点 / 10 道题、事件链 `create→plan→execute→submit→pass` → 批准 → 关闭 → 关闭态点「人工接管」如实弹 409 → 「看事件」展开时间线 → 刷新后数据仍在；除预期 409 的 console 记录外 JS 报错 0。验收数据已清理。
 
 **边界（如实写）**：审核层是纯规则质检，不是第二位「模型判卷人」；状态机是**旁路接入**，没有替换 `/api/fused/tasks` 的待办清单，也没有把每一次学生答题都塞进状态机——它管的是「资料→出题→审核→交付」这类需要批准的任务。
@@ -387,12 +389,12 @@ python evals/baseline_compare.py
 
 `ci.yml` 现有两个 job（均 ubuntu-latest / Python 3.11）：
 
-- `test`：186 项单测 + 校准门禁 + 审计探针。
+- `test`：当时 186 项单测 + 校准门禁 + 审计探针（现为 196 项，见第四节）。
 - `sandbox-posix`：隔离三测（`tests/test_sandbox.py` 21 项）→ `evals/baseline_compare.py`（含 T4 五类沙箱探针）→ `evals/sandbox_posix_check.py`（POSIX rlimit 专属断言），并把四份报告上传为 artifact。
 
 `evals/sandbox_posix_check.py` 逐条断言五个探针的错误码 / `killed` / `cleaned` / `platform`，另验证 `RLIMIT_CPU`（忙循环被 CPU 限额终止）、`RLIMIT_AS`、rlimit 下解析可用、凭据不继承、`os.killpg` 进程组强杀；非 POSIX 打印 SKIP，报告落在 `evals/sandbox_posix_report.json`（CI 生成，已忽略）。
 
-**首次 Linux 运行（run `50460797125`）暴露三处跨平台差异，修复后 run `50461385702` 两个 job 全绿**（186 项单测、21 项隔离测、基线脚本、rlimit 断言、校准门禁、审计探针）：
+**首次 Linux 运行（run `50460797125`）暴露三处跨平台差异，修复后 run `50461385702` 两个 job 全绿**（当时 186 项单测、21 项隔离测、基线脚本、rlimit 断言、校准门禁、审计探针）：
 
 1. 工具代理在 POSIX 上把 Windows 风格路径 `..\secret.txt`、`C:\Windows\win.ini` 当成普通文件名，返回普通 `error` 而非 `PATH_BLOCKED` → `_safe_join` 显式拒绝反斜杠与盘符形式（作业目录内文件名由 `_safe_filename` 生成，本就不含反斜杠）。
 2. Linux 的 `mimetypes` 初始化会读 `/etc/mime.types`，xlsx 解析曾被审计钩子误判越界 → 钩子安装前先 `mimetypes.init()`，**不为系统文件放宽只读白名单**。
@@ -402,4 +404,11 @@ python evals/baseline_compare.py
 
 **边界（如实写）**：验证的是「受限子进程 + 系统限额 + 行为审计钩子」这套实现的 POSIX 分支正确性；Job Object 与 rlimit 不是同一种机制，本验证**不把它等同于容器级隔离**。
 
+## 十五、提交文档与真实进化留档（2026-12-19）
 
+- `项目文档.md` 是课程「五、项目提交清单」要求的**唯一项目文档**，按 8 项组织；正文实测数字由 `evals/build_submission_doc.py` 从本机库、评测报告与状态接口读出，附录 A（3 份 SKILL.md 全文，467 行）与附录 B（`app/**/*.py` + `run_cli.py` 共 35 个文件全文）由脚本拼接，**不手抄、不删节**。运行 `python evals/build_submission_doc.py` 可复跑复算。
+- `evals/evolution_evidence.py` 把 `data/evolution/` 三份留档与 `/api/evolution/status` 导出为 `evals/evolution_evidence/`：`snapshot_{episodes,history,state,status}.json`、`evidence_manifest.json`（含每个文件 sha256 前 16 位）、`evolution_report.md`；同目录另有两轮 HTTP 往返、回滚与双版本批改的原始响应。
+- 第 7 项「完整任务日志」由真实任务 `tf_b3b0082a61` 的 `taskflow_events`（7 条）+ `approvals` + `runs`/`sandbox_jobs` 汇总，HTTP 证据为 `log_task_*.json`。
+- 第 4 项补齐架构图 / 时序图（mermaid）、11 项 `PERMISSIONS` 权限表与 SOP 对照表；第 3 项仍留一处待办：**干净环境（全新 venv + 空 `data/`）启动实测记录**，文档里如实标 ⏳，不预填。
+- 验收：196 项单测通过（新增 `tests/test_evolution_holdout.py` 10 项）、审计探针 10.00 PASS、校准门禁 exit=0、8765 `/api/health` 200；`/api/evolution/status` 的 `holdout` 段为 `n=15, κ=0.8611, pass=true`，`versions=[1,2]`。
+- **边界（如实写）**：进化证据与文档均为自评，金标/第二评分器是规则或 AI 标注，无真人双评；评估门尚未显式设「成本 / 延迟」阈值（只有质量、κ、安全与沙箱资源限额）；沙箱仍非容器级隔离。最终成绩以老师/助教复核为准。

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "ep_7313cb2ed023",
+    "ts": "2026-12-19T16:03:29",
+    "kind": "grade",
+    "signals": {
+      "quality": 1.0,
+      "efficiency": 1.0,
+      "feedback": 0.0,
+      "correct": 0.0
+    },
+    "violations": [],
+    "degraded": false,
+    "payload": {
+      "question_id": "q_cea09f415c",
+      "question": {
+        "type": "short",
+        "stem": "用自己的话说说：「print」是什么？",
+        "options": [],
+        "answer": "print 负责把内容显示到屏幕上",
+        "quote": "print | 负责把内容显示到屏幕上"
+      },
+      "student_answer": "print 显示内容",
+      "dispute": true
+    },
+    "reward": 0.4,
+    "grade": "C",
+    "dims": {
+      "correct": 0.0,
+      "quality": 1.0,
+      "feedback": 0.0,
+      "creation": 0.5,
+      "efficiency": 1.0
+    },
+    "missing": [
+      "creation"
+    ],
+    "need_reflect": true
+  },
+  {
+    "id": "ep_156ce2b023ec",
+    "ts": "2026-12-19T16:03:38",
+    "kind": "grade",
+    "signals": {
+      "quality": 1.0,
+      "efficiency": 1.0,
+      "feedback": 0.0,
+      "correct": 0.0
+    },
+    "violations": [],
+    "degraded": false,
+    "payload": {
+      "question_id": "q_cea09f415c",
+      "question": {
+        "type": "short",
+        "stem": "用自己的话说说：「print」是什么？",
+        "options": [],
+        "answer": "print 负责把内容显示到屏幕上",
+        "quote": "print | 负责把内容显示到屏幕上"
+      },
+      "student_answer": "print 用来把内容显示到屏幕上",
+      "dispute": true
+    },
+    "reward": 0.4,
+    "grade": "C",
+    "dims": {
+      "correct": 0.0,
+      "quality": 1.0,
+      "feedback": 0.0,
+      "creation": 0.5,
+      "efficiency": 1.0
+    },
+    "missing": [
+      "creation"
+    ],
+    "need_reflect": true
+  }
+]
