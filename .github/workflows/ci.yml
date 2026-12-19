@@ -23,3 +23,33 @@ jobs:
         run: python evals/calibrate_grading.py --no-write
       - name: Framework audit probe
         run: python evals/audit_probe.py
+
+  sandbox-posix:
+    name: Sandbox probes (Linux / POSIX rlimit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Isolation tests on POSIX branch
+        run: python -m unittest tests.test_sandbox -v
+      - name: Fixed test cases + baseline script (T4 probes)
+        run: python evals/baseline_compare.py
+      - name: POSIX rlimit probe assertions
+        run: python evals/sandbox_posix_check.py
+      - name: Upload probe reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-posix-reports
+          path: |
+            evals/sandbox_posix_report.json
+            evals/fixed_cases.json
+            evals/baseline_report.json
+            evals/fixed_tests.md

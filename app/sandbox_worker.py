@@ -225,6 +225,15 @@ def _run_probe(spec: dict, job_dir: str) -> dict:
         time.sleep(float(arg.get("seconds") or 30))
         return {"slept": True}
 
+    if p == "cpu":
+        # 忙循环只耗 CPU 时间、不耗墙钟：用来验证父进程设的 CPU 限额
+        # （POSIX RLIMIT_CPU / Windows Job Object 的作业 CPU 时间上限）确实生效。
+        deadline = time.process_time() + float(arg.get("seconds") or 30)
+        spins = 0
+        while time.process_time() < deadline:
+            spins += 1
+        return {"spins": spins}
+
     if p == "memory":
         chunk = int(arg.get("chunk_mb") or 16) * 1024 * 1024
         chunks: list = []

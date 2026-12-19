@@ -10,6 +10,9 @@ __pycache__/
 venv/
 .pytest_cache/
 
+# CI 生成的 POSIX 探针报告（只在 Linux runner 上产出，本机不提交）
+evals/sandbox_posix_report.json
+
 # 编辑器 / 系统
 .idea/
 .vscode/
