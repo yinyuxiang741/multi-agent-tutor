@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T16:28:42",
+  "generated_at": "2026-12-19T16:41:10",
   "source_dir": "D:\\Users\\2026-10-20-19-02-40\\multi-agent-tutor\\data\\evolution",
   "status_source": "http://127.0.0.1:8765/api/evolution/status",
   "counts": {
@@ -112,19 +112,19 @@
     },
     {
       "name": "snapshot_episodes.json",
-      "sha256_16": "19c26da56c5232bb"
+      "sha256_16": "e3f0b71e19691d88"
     },
     {
       "name": "snapshot_history.json",
-      "sha256_16": "1e449f0f07277673"
+      "sha256_16": "73b42ff8fedbd881"
     },
     {
       "name": "snapshot_state.json",
-      "sha256_16": "5e53880da0f7812d"
+      "sha256_16": "14cd30b9d7652116"
     },
     {
       "name": "snapshot_status.json",
-      "sha256_16": "a64a2c1da18c24ff"
+      "sha256_16": "63754aa9ef69790b"
     }
   ],
   "http_evidence_files": [

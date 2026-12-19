@@ -28,7 +28,8 @@ def _jsonl(path: Path) -> list[dict]:
 
 
 def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    # 换行符规范化：Windows 写 CRLF、git 存 LF / Linux checkout LF，直接对原始 bytes 取哈希会跨平台不符
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
 
 
 def _status() -> dict:

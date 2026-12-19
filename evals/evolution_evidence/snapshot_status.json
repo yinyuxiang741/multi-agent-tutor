@@ -93,6 +93,12 @@
     "pass": true,
     "note": "只读独立评测；不参与反思与候选生成；κ 为 None（边际集中）时只判零回退与正确数"
   },
+  "thresholds": {
+    "max_calls": 200,
+    "max_latency_ms": 1000,
+    "max_cost_units": 0.0,
+    "min_kappa": 0.75
+  },
   "history": [
     {
       "ts": "2026-12-19T16:03:30",

@@ -32,7 +32,7 @@ def main() -> int:
             if not p.is_file():
                 errors.append(f"证据缺失：{f['name']}")
                 continue
-            got = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+            got = hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
             if got != f["sha256_16"]:
                 errors.append(f"证据 sha256 不符：{f['name']} {got} != {f['sha256_16']}")
         print(f"evidence files: {len(manifest.get('files', []))}")
