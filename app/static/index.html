@@ -55,6 +55,9 @@
   .kp .title{font-weight:700;font-size:14px}
   .kp .stmt{font-size:13px}
   .quote{margin:0;padding:7px 10px;border-left:3px solid #b6c8f0;background:#f8faff;color:#344054;font-size:12.5px;border-radius:0 6px 6px 0}
+  .logic{font-size:12.5px;background:#f5f8ff;border:1px dashed #b6c8f0;border-radius:8px;padding:8px 10px;margin-bottom:10px;line-height:1.9}
+  .pre{font-size:12px;color:#475467}
+  .pre b{color:var(--brand)}
   .bar{height:6px;border-radius:999px;background:#edf0f5;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--brand)}
   .explain{margin-top:4px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;white-space:pre-wrap}
@@ -168,6 +171,7 @@
               <h2 style="margin:0">知识点 <span class="tag" id="kpCount">0</span></h2>
               <span class="muted">每条都附原文依据，可点「讲讲」「练一练」</span>
             </div>
+            <div class="logic" id="kpLogic" style="display:none"></div>
             <div class="kps" id="kpList"></div>
           </section>
 
@@ -283,14 +287,26 @@ function renderAll() {
 }
 
 function renderKps(kps) {
+  const edges = kps.filter((k) => (k.prerequisites || []).length)
+    .map((k) => `${esc(k.prerequisites.join("、"))} → ${esc(k.title)}`);
+  const logic = $("kpLogic");
+  if (edges.length) {
+    logic.style.display = "block";
+    logic.innerHTML = `<b>学习路线（先学 → 再学）：</b>${edges.join("；")}<br><span class="muted">顺序按资料原文出现先后排；点卡片上的「先学」可以快速跳过去看。</span>`;
+  } else {
+    logic.style.display = "none";
+  }
   $("kpList").innerHTML = kps.map((kp) => {
     const m = kp.mastery || {};
     const pct = m.mastery == null ? 0 : Math.round(m.mastery * 100);
     const mtext = m.attempts ? `正确率 ${pct}%（做过 ${m.attempts} 次）` : "还没练过";
+    const pre = (kp.prerequisites || []).length
+      ? `<div class="pre">先学：<b>${esc(kp.prerequisites.join("、"))}</b></div>` : "";
     return `<div class="kp" data-kp="${esc(kp.id)}">
       <div class="head"><span class="idx">${kp.idx + 1}</span><span class="title">${esc(kp.title)}</span>
         <span class="tag">难度 ${kp.difficulty}</span></div>
       <div class="stmt">${esc(kp.statement)}</div>
+      ${pre}
       <blockquote class="quote">原文：${esc(kp.quote)}</blockquote>
       <div class="muted">${mtext}</div>
       <div class="bar"><i style="width:${pct}%"></i></div>

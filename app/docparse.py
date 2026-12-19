@@ -10,9 +10,11 @@ from __future__ import annotations
 import csv
 import html
 import io
+import os
 import re
 import threading
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
@@ -46,6 +48,9 @@ SUPPORTED: dict[str, tuple[str, str]] = {
 # 文档内嵌图片最多 OCR 张数（避免一份图册拖几分钟）
 OCR_BUDGET = 8
 OCR_MIN_SCORE = 0.35
+# 文字层乱码/扫描的 PDF 单次最多 OCR 多少页（环境变量 MULTIAGENT_OCR_PAGES 可调）
+OCR_PAGE_LIMIT = 15
+OCR_RENDER_DPI = 130
 
 _ocr_engine = None
 _ocr_err = ""
@@ -89,6 +94,124 @@ def ocr_image(data: bytes) -> str:
             if score >= OCR_MIN_SCORE:
                 lines.append(str(item[1]).strip())
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- PDF 段落还原
+_TERMINAL_CHARS = "。！？；：．.!?;:"
+_HEAD_START = re.compile(
+    r"^(?:第[一二三四五六七八九十百零\d]+[章节讲篇]|§\s*\d|\d+(?:\.\d+)+\s|[一二三四五六七八九十]+、|"
+    r"（[一二三四五六七八九十]+）|\([一二三四五六七八九十]+\)|[图表例]\s*\d|解\s*[：:（(]|证明|注意[：:]|【)"
+)
+_PAGE_NO_LINE = re.compile(r"^[-—\s]*\d{1,3}[-—\s]*$")
+
+
+def reflow_lines(text: str) -> str:
+    """把 PDF/OCR 按版面切出来的碎行拼回整句。
+
+    OCR 和 PDF 文本层都是「一行一行」的：一句话常被折成两行（如「教 / 材共四册」）。
+    不拼回去的话，知识点会碎成「材共四册」「位同学都」这种半截词。
+    规则：上一行没有句末标点、且不是标题/短行 → 和下一行拼起来；页码行直接丢掉。
+    """
+    lines = [ln.strip() for ln in (text or "").split("\n") if ln.strip()]
+    out: list[str] = []
+    buf = ""
+    for ln in lines:
+        if _PAGE_NO_LINE.match(ln):
+            continue
+        if not buf:
+            buf = ln
+            continue
+        prev = buf[-1]
+        prev_is_heading = bool(_HEAD_START.match(buf))
+        if prev not in _TERMINAL_CHARS and not prev_is_heading and not _HEAD_START.match(ln):
+            if re.search(r"[A-Za-z0-9]$", buf) and re.match(r"[A-Za-z0-9]", ln):
+                buf += " " + ln
+            else:
+                buf += ln
+        else:
+            out.append(buf)
+            buf = ln
+    if buf:
+        out.append(buf)
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- PDF 乱码识别
+_GARBAGE_TOKEN = re.compile(r"/[A-Za-z0-9]{1,4}\b")
+
+
+def looks_garbled(text: str) -> bool:
+    """判断抽出的文字是不是乱码。
+
+    PDF 里的中文字体没有 ToUnicode 映射时（常见于老式排版软件导出的 PDF），
+    pypdf 会抽出「/A8 /BZ /AG…」或一串控制字符——看着有几千字，其实一个字都读不了。
+    判定：中文占比够高 → 正常；中文很少时，出现大量 /XX 记号、控制字符或私用区字符 → 乱码。
+    """
+    s = re.sub(r"\s+", "", text or "")
+    if len(s) < 20:
+        return False
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", s))
+    if cjk / len(s) >= 0.10:
+        return False
+    bad_tokens = len(_GARBAGE_TOKEN.findall(text or ""))
+    ctrl = len(re.findall(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", text or ""))
+    odd = len(re.findall(r"[\ue000-\uf8ff\ufffd]", text or ""))
+    return bad_tokens >= 5 or ctrl >= 3 or odd >= 3
+
+
+def _ocr_page_limit() -> int:
+    try:
+        return max(0, int(os.environ.get("MULTIAGENT_OCR_PAGES", str(OCR_PAGE_LIMIT))))
+    except ValueError:
+        return OCR_PAGE_LIMIT
+
+
+def _render_pdf_pages(data: bytes, indexes: list[int], dpi: int = OCR_RENDER_DPI) -> dict[int, bytes]:
+    """用 PyMuPDF 把指定页渲染成 PNG；没装 PyMuPDF 就返回空字典（调用方走退路）。"""
+    try:
+        import pymupdf
+    except Exception:
+        try:
+            import fitz as pymupdf  # 旧包名
+        except Exception:
+            return {}
+    out: dict[int, bytes] = {}
+    try:
+        doc = pymupdf.open(stream=data, filetype="pdf")
+    except Exception:
+        return {}
+    try:
+        for i in indexes:
+            if 0 <= i < doc.page_count:
+                try:
+                    out[i] = doc[i].get_pixmap(dpi=dpi).tobytes("png")
+                except Exception:
+                    continue
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+    return out
+
+
+def _ocr_pages_parallel(pngs: dict[int, bytes], workers: int = 4) -> dict[int, str]:
+    """并行 OCR 多页（ONNX 推理时释放 GIL，多线程可提速约一倍）。"""
+    if not pngs:
+        return {}
+
+    def one(item):
+        i, raw = item
+        try:
+            return i, ocr_image(raw)
+        except AgentError:
+            return i, ""
+
+    items = list(pngs.items())
+    if len(items) == 1:
+        return dict([one(items[0])])
+    with ThreadPoolExecutor(max_workers=min(workers, len(items))) as ex:
+        return dict(ex.map(one, items))
 
 
 # ---------------------------------------------------------------- 公共小工具
@@ -169,19 +292,43 @@ def _parse_pdf(data: bytes, suffix: str = "") -> dict:
             raise AgentError("PARSE_FAILED", "PDF 已加密，请先解除密码再上传") from exc
 
     pages = list(reader.pages)
-    texts: list[str] = []
-    ocr_pages = 0
-    ocr_used = 0
-    skipped_imgs = 0
+    page_texts: list[str] = []
+    garbled_pages = 0
     for page in pages:
         try:
             t = (page.extract_text() or "").strip()
         except Exception:
             t = ""
-        if len(re.sub(r"\s+", "", t)) < 20:  # 文本太少：多半是扫描页，试着 OCR 页面里的图
-            page_texts: list[str] = []
+        if t and looks_garbled(t):
+            garbled_pages += 1
+            page_texts.append("")  # 乱码当没抽到，交给 OCR
+        else:
+            page_texts.append(t)
+
+    # 需要 OCR 的页：文字层乱码，或者文字太少（扫描页）
+    need = [i for i, t in enumerate(page_texts) if len(re.sub(r"\s+", "", t)) < 20]
+    limit = _ocr_page_limit()
+    todo = need[:limit]
+    skipped_pages = max(0, len(need) - len(todo))
+    ocr_pages = 0
+    ocr_used = 0
+    skipped_imgs = 0
+
+    if todo:
+        pngs = _render_pdf_pages(data, todo)
+        results = _ocr_pages_parallel(pngs) if pngs else {}
+        for i, txt in results.items():
+            if txt.strip():
+                ocr_pages += 1
+                ocr_used += 1
+                page_texts[i] = (page_texts[i] + "\n" + txt.strip()).strip() if page_texts[i] else txt.strip()
+        # 没装 PyMuPDF（或渲染失败）时退路：OCR 页面里内嵌的图片
+        for i in todo:
+            if i in pngs:
+                continue
+            page_texts_i: list[str] = []
             try:
-                images = list(page.images)
+                images = list(pages[i].images)
             except Exception:
                 images = []
             for img in images[:3]:
@@ -196,24 +343,27 @@ def _parse_pdf(data: bytes, suffix: str = "") -> dict:
                     continue
                 try:
                     ot = ocr_image(raw)
-                except AgentError as exc:
-                    if exc.code == "OCR_UNAVAILABLE":
-                        skipped_imgs += 1
-                        continue
+                except AgentError:
                     continue
                 ocr_used += 1
                 if ot.strip():
-                    page_texts.append(ot.strip())
-            if page_texts:
+                    page_texts_i.append(ot.strip())
+            if page_texts_i:
                 ocr_pages += 1
-                t = "\n".join([t] + page_texts).strip() if t else "\n".join(page_texts)
-        if t:
-            texts.append(t)
+                page_texts[i] = "\n".join([page_texts[i]] + page_texts_i).strip() if page_texts[i] else "\n".join(page_texts_i)
 
-    text = _clean("\n\n".join(texts))
-    meta = {"pages": len(pages), "ocr_pages": ocr_pages, "ocr_images": ocr_used, "skipped_images": skipped_imgs}
+    text = _clean("\n\n".join(reflow_lines(t) for t in page_texts if t))
+    meta = {"pages": len(pages), "ocr_pages": ocr_pages, "ocr_images": ocr_used,
+            "skipped_images": skipped_imgs, "garbled_pages": garbled_pages, "skipped_pages": skipped_pages}
     notes = []
-    if ocr_pages:
+    if garbled_pages:
+        msg = f"检测到 {garbled_pages} 页文字层是乱码（PDF 字体编码无法还原），已改用 OCR 识别"
+        if ocr_pages:
+            msg += f"（识别了 {ocr_pages} 页）"
+        if skipped_pages:
+            msg += f"；受单次页数上限限制，还有 {skipped_pages} 页没识别（可把环境变量 MULTIAGENT_OCR_PAGES 调大后重新上传）"
+        notes.append(msg)
+    elif ocr_pages:
         notes.append(f"{ocr_pages} 页文本很少，已用 OCR 识别页面图片")
     if skipped_imgs:
         notes.append(f"另有 {skipped_imgs} 张图片超过 OCR 张数上限被跳过")

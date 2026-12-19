@@ -10,13 +10,32 @@ import re
 
 from .contracts import norm_ws
 
-DEF_RE = re.compile(r"^(?P<term>[^，。；：:、]{2,24}?)(?:是指|指的是|称为|叫做|简称|是|指)(?P<body>.{6,})$")
-COLON_RE = re.compile(r"^(?P<term>[^，。；：:、]{2,20}?)[：:](?P<body>.{6,})$")
-FUNC_RE = re.compile(r"^(?P<term>[^，。；：:、]{2,24}?)(?:负责|用于|用来|表示|可以|根据|通过|把|将|用)(?P<body>.{6,})$")
+DEF_RE = re.compile(r"^(?P<term>[^，。；：:、\s][^，。；：:、]{1,23}?)(?:是指|指的是|是|指)(?P<body>.{4,})$")
+COLON_RE = re.compile(r"^(?P<term>[^，。；：:、\s][^，。；：:、]{1,19}?)[：:](?P<body>.{4,})$")
+FUNC_RE = re.compile(r"^(?P<term>[^，。；：:、\s][^，。；：:、]{1,23}?)(?:负责|用于|用来|表示|可以|根据|通过|把|将|用)(?P<body>.{4,})$")
+SUBJ_RE = re.compile(r"^(?P<term>[\u4e00-\u9fffA-Za-z_][^，。；：:、]{1,13}?)(?:是指|指的是|可以|不能|会|能|用于|负责|用来|包括|包含|分为|表示|根据|通过|需要|必须|适合|依赖|调用|返回|具有|是|指)(?P<body>.{4,})$")
+NAMED_RE = re.compile(r"^(?P<desc>.{4,60}?)(?:称为|叫做|简称|记作|称作|统称)(?P<term>[^，。；：:、．.；;\s]{2,12})")
 LEAD_RE = re.compile(r"^(?:在[^，。]{1,18}?[中里时]|对于[^，。]{1,18}|如果|当|若)[，,]?")
 CAUSAL = ("因为", "所以", "因此", "如果", "只要", "只有", "但是", "然而", "从而")
 
-STOP_TERMS = {"例如", "比如", "首先", "其次", "最后", "总之", "因此", "所以", "但是", "而且", "我们", "它们", "这个", "那个", "其中", "另外"}
+STOP_TERMS = {
+    "例如", "比如", "譬如", "首先", "其次", "最后", "总之", "综上", "因此", "所以", "但是", "然而", "而且", "于是", "从而",
+    "我们", "你们", "他们", "它们", "这个", "那个", "这些", "那些", "其中", "另外", "通常", "一般", "最常", "有的", "还有",
+    "这时", "此时", "可见", "显然", "事实上", "实际上", "换言之", "也就是说", "既不", "既", "则是", "是将", "就",
+    "作用", "含义", "说明", "定义", "解释", "备注", "示例", "例子", "概念", "内容", "描述", "名称", "术语", "关键字",
+    "方法", "问题", "答案", "注意", "性质", "特点", "结构", "关系", "条件", "图形", "结论", "小结", "总结", "思考", "讨论", "作业", "习题", "练习",
+    "定理", "公式", "推论", "命题", "引理", "证明", "解", "例",
+}
+_BAD_TERM_PARTS = (
+    "没有", "如果", "因为", "所以", "但是", "而且", "并且", "或者", "就是", "还是", "不是", "可以", "需要", "应该", "必须",
+    "执行", "进行", "使用", "采用", "通过", "根据", "我们", "你们", "他们", "它们", "这个", "那个", "这些", "那些", "其中", "一个", "一种",
+    "都是", "也是", "都", "有的", "有些", "所有", "一切", "任何", "读作", "本系列",
+    "介绍", "讨论", "给出", "研究", "掌握", "了解", "理解", "例如", "比如", "举例",
+)
+_BAD_TERM_CHARS = set("，。；：、？！,.;:?!()（）[]【】|/\\=<>≤≥±“”\"'《》〈〉")
+_TABLE_HEADERS = {"作用", "含义", "说明", "定义", "解释", "备注", "示例", "例子", "概念", "内容", "描述", "名称", "术语", "关键字", "值", "类型"}
+_TERM_TAIL_RE = re.compile(r"的(?:图形|定义|概念|性质|公式|定理|方法|作用|特点|意义|关系|条件|类型|结构|名称|表达式|法则|结论)$")
+_GARBAGE_TOKEN = re.compile(r"/[A-Za-z0-9]{1,4}\b")
 
 
 def _clean_candidate(seg: str) -> str:
@@ -26,6 +45,24 @@ def _clean_candidate(seg: str) -> str:
     return seg.strip()
 
 
+def _is_noise(s: str) -> bool:
+    """过滤公式/乱码/表格头/纯数字这类不能当知识点的句子。"""
+    if len(s) < 8 or len(s) > 400:
+        return True
+    if s.startswith(("【工作表", "【第")):
+        return True
+    if len(_GARBAGE_TOKEN.findall(s)) >= 3:
+        return True
+    if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ue000-\uf8ff\ufffd]", s):
+        return True
+    if re.search(r"\d+\.\d+.*\d+\.\d+", s):
+        return True  # 目录行：「3.3 Taylor公式…3.4函数单调性的判别法」
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", s))
+    if cjk < 4 and not re.search(r"[A-Za-z_][A-Za-z0-9_]{3,}", s):
+        return True
+    return False
+
+
 def split_sentences(text: str) -> list[str]:
     """按行/句切分，只保留在原文里逐字能找到的句子。"""
     out, seen = [], set()
@@ -33,11 +70,15 @@ def split_sentences(text: str) -> list[str]:
         p = _clean_candidate(raw)
         if not p:
             continue
-        for seg in re.split(r"(?<=[。！？；!?;])", p):
+        if p.startswith(("【工作表", "【第")):
+            continue
+        if len(_GARBAGE_TOKEN.findall(p)) >= 3:
+            continue
+        for seg in re.split(r"(?<=[。！？；!?;．])", p):
             seg = seg.strip()
             if len(seg) < 8:
                 continue
-            cand = seg if seg in text else seg.rstrip("。！？；!?;")
+            cand = seg if seg in text else seg.rstrip("。！？；!?;．")
             if len(cand) < 8 or cand in seen:
                 continue
             if cand in text:
@@ -46,24 +87,91 @@ def split_sentences(text: str) -> list[str]:
     return out
 
 
+def _valid_term(raw: str) -> str | None:
+    """把候选词收紧成「像概念名的词」：过滤公式、乱码、虚词开头、表头词等。"""
+    t = (raw or "").strip("“”\"'《》【】（）() \u3000．.")
+    t = re.sub(r"\s+", " ", t)
+    if not (2 <= len(t) <= 20):
+        return None
+    if t in STOP_TERMS:
+        return None
+    if any(ch in _BAD_TERM_CHARS for ch in t):
+        return None
+    if any(p in t for p in _BAD_TERM_PARTS):
+        return None
+    if re.search(r"\d", t):
+        return None  # x2、f1、100 这类数字/公式噪声
+    if t[0] in "的了和与及或在对于把将被让使从到向如果当若但因所而且并它这那其该此我你他她既很更还也都就才只又再则即故之读为":
+        return None
+    if t[-1] in "的地得了着过吗呢吧啊":
+        return None
+    if t[-1] in "里中上下时后前内外" and len(t) >= 3:
+        return None
+    # 纯 ASCII：只收代码标识符（print / return / def）或「标识符 + 中文词」（return 语句 / for 循环）
+    if re.fullmatch(r"[A-Za-z0-9_ .]+", t):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?: [\u4e00-\u9fff]{1,4})?", t):
+            return None
+        if len(t.replace(" ", "")) < 2:
+            return None
+        if t.isupper() and len(t) <= 5:
+            return None  # ACB / AUB 这类多半是 OCR 认错的数学符号
+        return t
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", t))
+    if cjk < 2:
+        return None
+    t = _TERM_TAIL_RE.sub("", t)
+    if len(t) < 2 or t in STOP_TERMS:
+        return None
+    return t
+
+
+def _table_row(s: str):
+    """「A | B」表格行 → (A, B)；表头行返回 None。"""
+    if " | " not in s:
+        return None
+    cols = [c.strip() for c in s.split(" | ")]
+    if len(cols) < 2 or not cols[0]:
+        return None
+    head, rest = cols[0], "；".join(c for c in cols[1:] if c)
+    if not rest or rest in _TABLE_HEADERS or head in _TABLE_HEADERS:
+        return None
+    return head, rest
+
+
 def _match_term(sent: str):
     variants = [sent]
     stripped = LEAD_RE.sub("", sent, count=1).strip()
     if stripped and stripped != sent:
         variants.append(stripped)
     for text in variants:
-        for rx in (DEF_RE, COLON_RE, FUNC_RE):
+        # 「X 称为 Y」这种句子，概念名在「称为」后面（如「含有有限个元素的集合称为有限集」→ 有限集）
+        m = NAMED_RE.match(text)
+        if m:
+            term = _valid_term(m.group("term"))
+            if term and len(m.group("desc").strip()) >= 4:
+                return term, text[m.end():].strip() or text
+        for rx in (DEF_RE, COLON_RE, FUNC_RE, SUBJ_RE):
             m = rx.match(text)
             if not m:
                 continue
-            term = m.group("term").strip("“”\"'《》【】（）() ")
+            term = _valid_term(m.group("term"))
             body = m.group("body").strip()
-            if len(term) < 2 or term in STOP_TERMS or len(body) < 4:
+            if not term or len(body) < 4:
                 continue
-            if re.fullmatch(r"[\d.\s%]+", term):
-                continue
-            return term
-    return None
+            if rx is COLON_RE and len(body) < 12 and not re.search(
+                    r"是|指|负责|用于|用来|表示|可以|根据|通过|把|将|用|会|能|包括|分为|等于|称为|叫做|需要|必须|有|没有", body):
+                continue  # 「Python 基础：函数与返回值」这种标题行，不当知识点
+            return term, body
+    return None, None
+
+
+def _clauses(s: str) -> list[str]:
+    out: list[str] = []
+    for seg in re.split(r"[，,]", s):
+        seg = seg.strip()
+        if len(seg) >= 8 and seg not in out:
+            out.append(seg)
+    return out
 
 
 def _difficulty(statement: str) -> int:
@@ -75,52 +183,85 @@ def _difficulty(statement: str) -> int:
     return d
 
 
-def extract_kps(text: str, max_kps: int = 10) -> list[dict]:
-    """从资料里抽知识点：优先“X 是/指/负责…”的定义句，其余句子兜底。"""
+def extract_kps(text: str, max_kps: int = 40) -> list[dict]:
+    """从资料里抽知识点。
+
+    来源优先级：定义/功能句（X 是/指/负责/用于…）> 表格行（X | 说明）> 长句里的分句。
+    标题必须是像样的概念名（过滤公式、乱码、表头词）；quote 逐字取自原文；
+    prerequisites 记录「这个点的句子里提到了哪些更早出现的知识点」，形成先后关系。
+    """
     sents = split_sentences(text)
-    scored = []
+    cands: list[dict] = []
+
+    def add(order, s_idx, title, statement, quote, score):
+        if any(c["order"] == order for c in cands):
+            return
+        cands.append({"order": order, "idx": s_idx, "title": title, "statement": statement,
+                      "quote": quote, "score": score})
+
     for i, s in enumerate(sents):
-        term = _match_term(s)
-        score = 0
-        if term:
-            score += 10
-        if any(w in s for w in ("是指", "指的是", "称为", "叫做", "定义", "负责", "表示", "等于")):
-            score += 4
-        if 10 <= len(s) <= 120:
-            score += 2
-        if len(s) > 200:
-            score -= 3
-        if not re.search(r"[\u4e00-\u9fff]{2,}|[A-Za-z]{3,}", s):
+        if _is_noise(s):
             continue
-        if s.endswith(("？", "?", "！", "!")):
-            score -= 1
-        scored.append((score, i, s, term))
-    scored.sort(key=lambda x: (-x[0], x[1]))
+        row = _table_row(s)
+        if row:
+            head, rest = row
+            term = _valid_term(head)
+            if term:
+                sep = " " if (term.isascii() and not rest.startswith(" ")) else ""
+                if rest.startswith(("负责", "用于", "用来", "可以", "能", "会", "是", "指", "包括", "分为",
+                                    "表示", "根据", "通过", "把", "将", "需要", "必须", "适合", "依赖", "调用", "返回", "用")):
+                    stmt = f"{term}{sep}{rest}"
+                else:
+                    stmt = f"{term}：{rest}"
+                add((i, 0), i, term, stmt, s, 9)
+            continue
+        term, body = _match_term(s)
+        if term:
+            score = 10
+            if any(w in s for w in ("是指", "指的是", "称为", "叫做", "定义", "负责", "表示", "等于", "包括", "分为")):
+                score += 4
+            if 10 <= len(s) <= 120:
+                score += 2
+            if len(s) > 200:
+                score -= 3
+            if s.endswith(("？", "?", "！", "!")):
+                score -= 1
+            add((i, 0), i, term, s, s, score)
+        # 长句里的分句也试着抽：如「变量是给数据起的名字，赋值语句用等号把右边的值存进左边的变量。」
+        for j, clause in enumerate(_clauses(s), 1):
+            cterm, cbody = _match_term(clause)
+            if not cterm or (term and (cterm == term or cterm.startswith(term))):
+                continue
+            add((i, j), i, cterm, clause, clause, 7)
 
-    picked, seen_title = [], set()
-    for score, i, s, term in scored:
-        if len(picked) >= max_kps:
+    if not cands:
+        return []
+    cands.sort(key=lambda x: (-x["score"], x["order"]))
+    picked: list[dict] = []
+    seen: set[str] = set()
+    limit = max_kps or 40
+    for c in cands:
+        key = re.sub(r"\s+", "", c["title"]).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        picked.append(c)
+        if len(picked) >= limit:
             break
-        if term:
-            title = term
-        else:
-            m = re.search(r"[A-Za-z_][A-Za-z0-9_]{1,}", s)
-            title = m.group(0) if m else re.split(r"[，。；：]", s)[0][:10]
-        title = title.strip("“”\"' ")
-        if len(title) < 2 or title in seen_title:
-            continue
-        if any(title in t or t in title for t in seen_title):
-            continue
-        seen_title.add(title)
-        picked.append({"idx": i, "title": title, "statement": s, "quote": s, "difficulty": _difficulty(s)})
-    picked.sort(key=lambda x: x["idx"])
+    picked.sort(key=lambda x: x["order"])
 
-    kps = []
-    for n, p in enumerate(picked, 1):
-        prereq = [q["title"] for q in picked[: n - 1] if q["title"] in p["statement"] and q["title"] != p["title"]]
+    kps: list[dict] = []
+    for n, p in enumerate(picked):
+        prereq: list[str] = []
+        for q in picked[:n]:
+            qt = q["title"]
+            if qt == p["title"] or qt in prereq:
+                continue
+            if qt in p["statement"] or qt in p["quote"] or qt in p["title"]:
+                prereq.append(qt)
         kps.append({
             "title": p["title"], "statement": p["statement"], "quote": p["quote"],
-            "difficulty": p["difficulty"], "prerequisites": prereq[:3],
+            "difficulty": _difficulty(p["statement"]), "prerequisites": prereq[:4],
         })
     return kps
 
@@ -138,63 +279,178 @@ def _negate(statement: str) -> str | None:
     return None
 
 
+_DEF_CONNECTIVES = ("是指", "指的是", "称为", "叫做", "简称", "是", "指")
+
+
+def _definition_body(statement: str, title: str) -> str | None:
+    """取出一句话里对概念的说明文字，用于概念辨认题。
+
+    两种常见句式：
+    - 「概念名 + 是/指…」→ 返回后面的说明（变量是给数据起的名字 → 给数据起的名字）
+    - 「…说明… + 称为/叫做 + 概念名」→ 返回前面的说明（含有有限个元素的集合称为有限集 → 含有有限个元素的集合）
+    """
+    s = statement.strip()
+    if s.startswith(title):
+        rest = s[len(title):].lstrip(" ：:，,")
+        for conn in _DEF_CONNECTIVES:
+            if rest.startswith(conn) and len(rest) > len(conn) + 3:
+                rest = rest[len(conn):].lstrip(" ：:，,")
+                break
+        rest = rest.strip("。；;．. ")
+        return rest if len(rest) >= 4 else None
+    m = re.match(r"^(?P<desc>.{4,60}?)(?:称为|叫做|简称|记作|称作|统称)" + re.escape(title) + r"(?:[，。；;．.]|$)", s)
+    if m:
+        desc = m.group("desc").strip("，,；;：: ")
+        return desc if len(desc) >= 4 else None
+    return None
+
+
+def _shorten(text: str, limit: int = 42) -> str:
+    t = (text or "").strip("。；; ")
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    for sep in ("，", ",", "；", ";"):
+        idx = cut.rfind(sep)
+        if idx >= limit // 2:
+            return cut[:idx] + "…"
+    return cut + "…"
+
+
+def _pick_others(title: str, statement: str, all_titles: list[str], n: int = 3) -> list[str]:
+    """挑干扰项：排除和正确答案有包含关系、或已经出现在题干里的词，免得一题多解；
+    优先挑短的中文概念名（2-8 字），读起来更像正经选项。"""
+    cands = []
+    for t in all_titles:
+        if not t or t == title or t in cands:
+            continue
+        if t in title or title in t or t in statement:
+            continue
+        if re.search(r"[A-Za-z]", t):
+            rank = 1
+        elif 2 <= len(t) <= 8:
+            rank = 0
+        else:
+            rank = 2
+        cands.append((rank, t))
+    cands.sort(key=lambda x: x[0])
+    return [t for _, t in cands[:n]]
+
+
 def make_questions(kp: dict, index: int, all_titles: list[str]) -> list[dict]:
     """给一个知识点出 1 道挖空题 + 1 道定向题（简答/选择/判断轮换）。"""
     title, statement, quote = kp["title"], kp["statement"], kp["quote"]
+    diff = kp.get("difficulty", 2)
+    others = _pick_others(title, statement, all_titles, 3)
     out = []
 
-    # 1) 挖空题：把知识点关键词挖掉
+    # 1) 挖空题：把概念名从原句里挖掉
+    answer = title
     if title in statement:
-        stem = statement.replace(title, "____", 1)
+        src = statement
+        if statement.count(title) > 1:
+            # 原句里出现两次以上（如「变量是…存进左边的变量」）→ 只留第一小句，避免后面把答案露出来
+            first = statement.find(title)
+            cut = len(statement)
+            for sep in ("，", ",", "；", ";"):
+                j = statement.find(sep, first + len(title))
+                if j != -1:
+                    cut = min(cut, j)
+            if cut < len(statement):
+                src = statement[:cut]
+        if src.count(title) == 1:
+            stem = src.replace(title + " ", "____ ", 1) if (title + " ") in src else src.replace(title, "____", 1)
+        else:
+            stem = src.replace(title, "____")
     else:
-        stem = statement.replace(title[:2], "____", 1) if title[:2] in statement else statement + "（____）"
+        m = re.search(r"[A-Za-z_][A-Za-z0-9_]{1,}", statement)
+        if m:
+            stem = statement.replace(m.group(0), "____", 1)
+            answer = m.group(0)
+        else:
+            stem = statement + "（____）"
     out.append({
-        "type": "cloze", "stem": stem, "options": [], "answer": title,
-        "explanation": f"原文：{quote}", "difficulty": kp.get("difficulty", 2),
+        "type": "cloze", "stem": stem, "options": [], "answer": answer,
+        "explanation": f"原文：{quote}", "difficulty": diff,
     })
 
-    # 2) 定向题
+    # 2) 定向题：按知识点序号轮换 简答 / 选择 / 判断
     kind = ("short", "choice", "judge")[index % 3]
     if kind == "short":
         out.append({
             "type": "short",
-            "stem": f"请用自己的话说说「{title}」是什么意思（可以回看资料里的原句）。",
+            "stem": f"用自己的话说说：「{title}」是什么？",
             "options": [], "answer": statement,
             "explanation": f"参考答案：{statement}",
-            "difficulty": kp.get("difficulty", 2),
+            "difficulty": diff,
         })
     elif kind == "choice":
-        others = [t for t in all_titles if t != title][:2]
-        distractors = []
-        for t in others:
-            if title + " " in statement:
-                distractors.append(statement.replace(title + " ", t, 1))
-            elif title in statement:
-                distractors.append(statement.replace(title, t, 1))
-            else:
-                distractors.append(f"{t}：{statement}")
-        distractors.append(f"资料里没有提到「{title}」")
-        options = _rng_order([statement] + distractors, title + "choice")
+        body = _definition_body(statement, title)
+        if body and title in body:
+            # 说明里又出现了答案词（如「循环用于…，for 循环适合…」）→ 只取第一个分句，避免泄题
+            body = re.split(r"[，,；;]", body)[0]
+        if body and title not in body:
+            # 概念辨认题：给一句说明，选对应概念（选项短、好读）
+            stem = f"资料里说「{_shorten(body, 48)}」——这说的是下面哪个概念？"
+            options = [title] + others
+            if len(options) < 2:
+                options = [title, "以上都不对"]
+            options = _rng_order(options, title + "choice")
+            answer = title
+        else:
+            # 兜底：给概念，选正确描述（选项截短，干扰项用换词或说反）
+            correct = _shorten(statement, 48)
+            distractors: list[str] = []
+            for t in others[:2]:
+                if title in statement:
+                    cand = _shorten(statement.replace(title, t, 1), 48)
+                elif t in statement:
+                    cand = _shorten(statement.replace(t, title, 1), 48)
+                else:
+                    continue
+                if cand != correct and cand not in distractors:
+                    distractors.append(cand)
+            neg = _negate(statement)
+            if neg and len(distractors) < 2:
+                cand = _shorten(neg, 48)
+                if cand != correct and cand not in distractors:
+                    distractors.append(cand)
+            if not distractors:
+                distractors = ["资料里没有提到这个说法"]
+            options = _rng_order([correct] + distractors[:2], title + "choice")
+            stem = f"关于「{title}」，下面哪一项和资料说的一致？"
+            answer = correct
         out.append({
-            "type": "choice",
-            "stem": f"关于「{title}」，下列哪一项最符合资料原意？",
-            "options": options, "answer": statement,
-            "explanation": f"原文：{quote}",
-            "difficulty": kp.get("difficulty", 2),
+            "type": "choice", "stem": stem, "options": options, "answer": answer,
+            "explanation": f"原文：{quote}", "difficulty": diff,
         })
     else:
-        neg = _negate(statement) if index % 2 == 1 else None
-        if neg:
+        # 判断：每 3 个知识点里错、对交替；出错题时优先换概念，其次把句子说反
+        want_false = (index // 3) % 2 == 0
+        swapped, swapped_to = None, None
+        if want_false and others and title in statement:
+            swapped_to = others[index % len(others)]
+            tail = " " if swapped_to.isascii() else ""
+            swapped = statement.replace(title, swapped_to + tail, 1)
+            swapped = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", swapped)
+        neg = _negate(statement) if want_false and not swapped else None
+        if swapped:
+            out.append({
+                "type": "judge", "stem": f"判断正误：{swapped}", "options": [], "answer": "错",
+                "explanation": f"原文讲的是「{title}」，这里换成了「{swapped_to}」。原文：{quote}",
+                "difficulty": diff,
+            })
+        elif neg:
             out.append({
                 "type": "judge", "stem": f"判断正误：{neg}", "options": [], "answer": "错",
                 "explanation": f"这句话把原文说反了。原文：{quote}",
-                "difficulty": kp.get("difficulty", 2),
+                "difficulty": diff,
             })
         else:
             out.append({
                 "type": "judge", "stem": f"判断正误：{statement}", "options": [], "answer": "对",
                 "explanation": f"与原文一致：{quote}",
-                "difficulty": kp.get("difficulty", 2),
+                "difficulty": diff,
             })
     return out
 

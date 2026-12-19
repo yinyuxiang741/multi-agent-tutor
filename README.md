@@ -28,7 +28,7 @@ L3 工具与契约  contracts.py（校验/错误码）· offline_nlp.py（离线
 
 | 类型 | 解析方式 | 说明 |
 |---|---|---|
-| PDF（.pdf） | pypdf 抽文本；文本很少的页把页内图片交给 OCR | 加密 PDF 需先解除密码；扫描版 PDF 会标注「OCR n 页」 |
+| PDF（.pdf） | pypdf 抽文本；**文字层乱码自动识别**（如抽出 `/A8 /BZ…`）或文本很少的页，用 PyMuPDF 渲染整页后 OCR；再把断行拼回整句 | 加密 PDF 需先解除密码；OCR 页数有上限（默认 15 页，`MULTIAGENT_OCR_PAGES` 可调）；扫描版会标注「OCR n 页」 |
 | Word（.docx） | python-docx 读段落 + 表格（`单元格 \| 单元格`）；内嵌图片 OCR | 老式 `.doc` 不支持，请另存为 `.docx` |
 | PPTX（.pptx） | python-pptx 逐页读文本框 / 表格 / 备注；无文字的页 OCR 图片 | 输出带「【第 n 页】」标记 |
 | Excel（.xlsx/.xlsm） | openpyxl 逐工作表逐行读；表内图片 OCR | 输出带「【工作表：名称】」，每行 `列 \| 列` |
@@ -36,6 +36,7 @@ L3 工具与契约  contracts.py（校验/错误码）· offline_nlp.py（离线
 | CSV/TSV、TXT、Markdown、HTML | 自动编码识别 + 分隔符嗅探 / 去标签 | HTML 会丢掉 script/style |
 
 - 单文件上限 **25MB**，抽出的文字上限 **100 万字符**（1,000,000，`app/contracts.py` 的 `MAX_TEXT_CHARS`）；
+- 文字层乱码/扫描版 PDF 单次最多 OCR **15 页**（约 1 分钟；环境变量 `MULTIAGENT_OCR_PAGES=30` 可调大，页数越多越慢），没识别的页会在提示里说明；
 - 文档内嵌图片最多 OCR **8 张**（正文很短时更宽松，正文长时只挑 3 张），超出的会提示「未识别」；
 - 工作台里插入文件后**先把文字填进文本框**，你可以改错字再点「拆解知识点并出题」，资料会记住来源（类型/文件名/解析摘要）。
 
@@ -80,7 +81,7 @@ python run_cli.py serve --port 8765
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-54 项：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）。
+76 项：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）。
 
 ## 五、目录
 
@@ -97,7 +98,7 @@ multi-agent-tutor/
 │   ├── server.py           FastAPI
 │   ├── agents/             6 个子智能体（loader / material / question / grader / planner / tutor；AGENTS 注册表）
 │   └── static/index.html   单页工作台
-├── tests/                  test_pipeline.py + test_docparse.py + test_evals.py + test_registry.py（54 项）
+├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits（76 项）
 ├── evals/                  审计探针 + 批改 Golden Set + 留出集 + 校准脚本
 ├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
@@ -115,11 +116,11 @@ multi-agent-tutor/
 
 ## 六、已知边界
 
-- 离线模式是规则兜底（按定义句抽知识点、按关键词覆盖率批改简答），**不是大模型水平**；有模型时自动走模型，失败才降级并标注。
+- 离线模式是规则兜底，**不是大模型水平**：按定义/功能句（X 是/指/负责/称为…）、表格行、长句分句抽知识点（最多 40 个，过滤公式/乱码/表头/目录行），先修关系来自「后一个点的句子里提到了前面的点」，选择题优先出「给一句说明选概念」、判断题优先换词造错；有模型时自动走模型，失败才降级并标注。
 - 默认连的 11435 桥接需要 WorkBuddy 客户端已登录；未登录时工作台右上角显示「离线规则模式」，功能仍可用。
 - 单用户单机 SQLite，没有登录鉴权；要上线需另加。
-- 解析依赖：`pypdf`、`python-docx`、`python-pptx`、`openpyxl`、`Pillow`、`rapidocr-onnxruntime`、`python-multipart`（见 `requirements.txt`）；缺 OCR 库时文本类文件照常可用，图片/扫描件会明确报 `OCR_UNAVAILABLE`。
-- `.doc`、`.xls`、`.ppt` 老格式不支持，请先另存为新格式；扫描版 PDF 若页面里没有可抽取的图片也无法 OCR。
+- 解析依赖：`pypdf`、`pymupdf`、`python-docx`、`python-pptx`、`openpyxl`、`Pillow`、`rapidocr-onnxruntime`、`python-multipart`（见 `requirements.txt`）；缺 OCR 库时文本类文件照常可用，图片/扫描件会明确报 `OCR_UNAVAILABLE`。
+- `.doc`、`.xls`、`.ppt` 老格式不支持，请先另存为新格式；文字层乱码的 PDF 靠 OCR，识别结果里公式/符号可能仍有错字（如 `A⊂B` 认成 `ACB`），需要准确公式时请以原书为准。
 - 离线简答批改是词面匹配：同义改写（如「起点→从…开始」）和主语替换（「绿色植物→老虎」）仍会误判（留出集 15 条中 2 条），见下节。
 
 ## 七、评估与信度（evals/）

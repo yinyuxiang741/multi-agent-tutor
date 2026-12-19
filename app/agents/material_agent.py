@@ -29,7 +29,7 @@ def _summary(text: str) -> str:
     return text[:60]
 
 
-def run(text: str, llm, max_kps: int = 10, trace: Trace | None = None) -> dict:
+def run(text: str, llm, max_kps: int = 40, trace: Trace | None = None) -> dict:
     degraded, note = False, ""
     if llm.online:
         prompt = f"资料原文如下（请严格按系统要求输出 JSON）：\n\n{text[:12000]}"
