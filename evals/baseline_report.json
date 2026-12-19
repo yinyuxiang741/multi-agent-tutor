@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-19 15:28:17",
+  "generated_at": "2026-12-19 15:42:10",
   "course_item": "三、测试与应用验证 · 与单智能体或脚本基线公平对比",
   "fairness": {
     "input": "同一份固定 5 句学习资料（见 fixed_input）",
@@ -18,7 +18,7 @@
     "A_script": [
       {
         "run": 1,
-        "ms": 0.55,
+        "ms": 0.48,
         "calls": 19,
         "governance_actions": 0,
         "model_calls": 0,
@@ -43,7 +43,7 @@
       },
       {
         "run": 2,
-        "ms": 0.25,
+        "ms": 0.32,
         "calls": 19,
         "governance_actions": 0,
         "model_calls": 0,
@@ -95,7 +95,7 @@
     "B_system": [
       {
         "run": 1,
-        "ms": 221.5,
+        "ms": 228.21,
         "calls": 19,
         "governance_actions": 5,
         "model_calls": 0,
@@ -120,7 +120,7 @@
       },
       {
         "run": 2,
-        "ms": 217.58,
+        "ms": 222.61,
         "calls": 19,
         "governance_actions": 5,
         "model_calls": 0,
@@ -145,7 +145,7 @@
       },
       {
         "run": 3,
-        "ms": 218.33,
+        "ms": 226.86,
         "calls": 19,
         "governance_actions": 5,
         "model_calls": 0,
@@ -194,7 +194,7 @@
         "composite": 100.0,
         "note": "composite 为三项等权合成（自定义口径，非课程官方指标）"
       },
-      "latency_ms": 219.14,
+      "latency_ms": 225.89,
       "calls": 19,
       "governance_actions": 5,
       "model_calls": 0
@@ -249,7 +249,7 @@
     ],
     "cost": {
       "extra_governance_actions": 5,
-      "extra_latency_ms": 218.8,
+      "extra_latency_ms": 225.55,
       "note": "多出的动作是状态机事件与审核检查项；多出的耗时主要是闭环调度与审核，不含文件解析沙箱（本闭环为旁路执行，不写资料库）"
     }
   },

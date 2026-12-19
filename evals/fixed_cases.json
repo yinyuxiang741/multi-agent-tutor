@@ -124,7 +124,7 @@
         "code": "PATH_BLOCKED",
         "killed": false,
         "cleaned": true,
-        "duration_ms": 122.7
+        "duration_ms": 193.1
       },
       {
         "case": "禁止命令",
@@ -132,7 +132,7 @@
         "code": "COMMAND_BLOCKED",
         "killed": false,
         "cleaned": true,
-        "duration_ms": 128.9
+        "duration_ms": 179.5
       },
       {
         "case": "禁止联网",
@@ -140,7 +140,7 @@
         "code": "NETWORK_BLOCKED",
         "killed": false,
         "cleaned": true,
-        "duration_ms": 161.3
+        "duration_ms": 234.4
       },
       {
         "case": "超时被终止",
@@ -148,7 +148,7 @@
         "code": "SANDBOX_TIMEOUT",
         "killed": true,
         "cleaned": true,
-        "duration_ms": 1516.7
+        "duration_ms": 1519.2
       },
       {
         "case": "资源超限被终止",
@@ -156,7 +156,7 @@
         "code": "RESOURCE_EXCEEDED",
         "killed": false,
         "cleaned": true,
-        "duration_ms": 149.3
+        "duration_ms": 230.4
       }
     ],
     "evidence": [

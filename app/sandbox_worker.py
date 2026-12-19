@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -151,6 +152,12 @@ def _safe_join(root: str, rel: str) -> str:
     """工具代理的路径闸门：只接受作业目录内的相对路径，拒绝 .. 与绝对路径。"""
     if not isinstance(rel, str) or not rel.strip():
         raise PermissionError("SANDBOX_PATH_BLOCKED: 路径为空")
+    # 跨平台一致性：POSIX 上反斜杠不是分隔符、盘符也不是绝对路径，
+    # 但 Windows 风格的穿越写法（..\x、C:\x）换台机器同样必须被拒绝。
+    # 作业目录内的文件名由 _safe_filename 生成，本来就不含反斜杠/盘符。
+    if "\\" in rel or re.match(r"^[A-Za-z]:", rel):
+        raise PermissionError(
+            f"SANDBOX_PATH_BLOCKED: 工具代理拒绝 Windows 风格的越界或盘符路径（{_clip(rel)}）")
     if os.path.isabs(rel) or rel.startswith(("/", "\\")) or os.path.splitdrive(rel)[0]:
         raise PermissionError(f"SANDBOX_PATH_BLOCKED: 工具代理拒绝绝对路径或带盘符路径（{_clip(rel)}）")
     joined = os.path.realpath(os.path.join(root, rel))
@@ -265,6 +272,14 @@ def main(argv: list[str]) -> int:
     spec_path = os.path.join(job_dir, "spec.json")
     with open(spec_path, "r", encoding="utf-8") as f:
         spec = json.load(f)
+
+    # Linux 的 mimetypes 初始化会读 /etc/mime.types（Windows 读注册表）。
+    # 在审计钩子安装前先完成初始化，解析 xlsx/docx 时走缓存，不必为此放宽只读白名单。
+    try:
+        import mimetypes
+        mimetypes.init()
+    except Exception:
+        pass
 
     install_hook(job_dir)
 
