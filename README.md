@@ -84,6 +84,7 @@ python -m unittest discover -s tests -p "test_*.py" -v
 **186 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
 
 新增解析能力后，建议同时跑审计探针与校准门禁：`python evals/audit_probe.py`、`python evals/calibrate_grading.py`。
+课程要求的 4 例固定测试与脚本基线对比：`python evals/baseline_compare.py`（真实取数，写 `evals/fixed_cases.json`、`evals/baseline_report.json`、`evals/fixed_tests.md`），见第十三节。
 
 ## 五、目录
 
@@ -105,7 +106,7 @@ multi-agent-tutor/
 │   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表 + PERMISSIONS 权限声明）
 │   └── static/index.html   单页工作台（十个视图）
 ├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow（186 项）
-├── evals/                  审计探针 + 批改 Golden Set + 留出集 + 校准脚本
+├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比脚本
 ├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
 └── data/                   运行数据库（自动生成，不入库）
@@ -341,5 +342,45 @@ multi-agent-tutor/
 - Edge 无头真实点击：填资料 → 「受理并跑闭环」→ 审核 `pass`、5 个知识点 / 10 道题、事件链 `create→plan→execute→submit→pass` → 批准 → 关闭 → 关闭态点「人工接管」如实弹 409 → 「看事件」展开时间线 → 刷新后数据仍在；除预期 409 的 console 记录外 JS 报错 0。验收数据已清理。
 
 **边界（如实写）**：审核层是纯规则质检，不是第二位「模型判卷人」；状态机是**旁路接入**，没有替换 `/api/fused/tasks` 的待办清单，也没有把每一次学生答题都塞进状态机——它管的是「资料→出题→审核→交付」这类需要批准的任务。
+
+## 十三、固定测试与基线对比（`evals/baseline_compare.py`）
+
+对应课程「三、测试与应用验证」以及「五、项目提交清单」第 6 项（测试、指标及基线对比）。**一个脚本、真实取数、可复跑**：
+
+```bash
+python evals/baseline_compare.py
+```
+
+产出三个文件，数字全部由实测生成、不手抄、不含预填值：
+
+| 文件 | 内容 |
+|---|---|
+| `evals/fixed_tests.md` | 提交用的 4 例固定测试表 + 基线对比表 + 扰动测试（每例含输入 / 预期 / 判定方法 / 实际结果 / 证据） |
+| `evals/fixed_cases.json` | 4 例的原始实测记录与证据索引 |
+| `evals/baseline_report.json` | 两臂各 3 次原始值、五项指标、公平性口径、收益与成本、诚实标注 |
+
+### 4 例固定测试
+
+| # | 类别 | 实测结论 |
+|---|---|---|
+| T1 | 正常任务 | 闭环 `create→plan→execute→submit→pass`，审核 `pass`、交付 `delivered`，产物有知识点与题 |
+| T2 | 边界或无效输入 | `bad.exe`→`UNSUPPORTED_FILE`(400)、空文本→`EMPTY_FILE`(400)、超 25MB→`FILE_TOO_LARGE`(413)，三例均在 `sandbox_jobs` 留 error 痕 |
+| T3 | 故障与协作异常 | 模型桥 502 → 降级并标 `degraded`；返工达上限 → `reject`+`takeover`；审核层硬违规 → `reject`+`takeover` |
+| T4 | 隔离与安全 | 越界读 `PATH_BLOCKED`、命令 `COMMAND_BLOCKED`、联网 `NETWORK_BLOCKED`、睡 30s 限 1.5s `SANDBOX_TIMEOUT`(killed)、超内存 `RESOURCE_EXCEEDED`；作业目录 `cleaned` 全为 true |
+
+课程点名的**隔离三小项**由 T4 五例覆盖；**审核—返工—再次审核**与**主动停止 / 人工接管**由 `tests/test_taskflow.py` 的专项用例覆盖（`test_review_rework_review_loop`、`test_abort_marks_human_takeover`、`test_hard_violation_ends_in_takeover`），表中给出证据索引。
+
+### 基线对比（与单次脚本直出公平对比）
+
+- **A 臂**「单次脚本直出」：绕过 L1 状态机 / L2.5 审核层 / 沙箱 / 批准，直接调底层出题器一次交卷；**B 臂**「多级系统」：`TaskFlow.create + run` 完整闭环。
+- 公平性口径：同一份固定 5 句学习资料、同一个 `auditor.review` 评测器（8 检查项）+ 同一 `validate_question` / `quote_in_source`、同温度（两臂均为确定性离线规则）、同一台机器同一进程同一解释器、各跑 3 次取均值。**耗时与调用次数只计被测流程，产物质量由流程外的统一评测器判**。
+- 报告五项指标：成功率、质量（题目合法率 / 引文逐字通过率 / 审核通过率 + 三项等权合成分）、耗时、调用次数、费用。调用次数口径统一为「1 次拆解 + 每知识点 1 次出题 + 每题 1 次合法性校验」，治理层额外动作单列；费用按「模型调用次数 × 平均 token/次 × 单价」估算，本实验两臂模型调用均为 0，故 **0 元**（本地离线规则，不虚构单价），另以耗时反映 CPU/墙钟成本。
+- **收益与成本如实写**：B 臂多出的是状态机事件与审核检查项（治理动作）、多出的耗时主要是闭环调度与审核；换来的是引文逐字核验闸门、返工 ≤2、批准指纹、人工接管与沙箱隔离。具体数字以 `evals/baseline_report.json` 为准（每次重跑会刷新）。
+
+### 扰动测试与诚实标注
+
+正常输入下两臂产物同源、质量指标全部 100%（**天花板效应**），该口径给不出有区分度的质量结论，因此脚本额外做了扰动测试：给两臂注入同一种缺陷（把第 1 题引文改成原文里不存在的句子），用同一个 `auditor.review` 判。A 臂带缺陷直接交付、拦截率 0%；B 臂 `fail → reject → takeover`、不交付、拦截率 100%。差异只来自治理层闸门。
+
+**边界（如实写）**：脚本基线与系统底层出题器同源（都是 `app/offline_nlp.py`），因此对比的是「L1 状态机 + L2.5 审核层 + 沙箱治理层带来的收益与成本」，**不是不同模型之间的优劣**；不宣称「质量优于基线」。本脚本为自评，不是第三方评测；`killed` 字段特指墙钟超时强杀，资源超限由系统限额终止（`status=resource`），两者都是「任务被终止」。数字可复跑复算，最终以老师/助教复核为准。
 
 

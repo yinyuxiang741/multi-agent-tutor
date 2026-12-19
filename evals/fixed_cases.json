@@ -1,0 +1,168 @@
+{
+  "T1": {
+    "category": "正常任务",
+    "input": "固定 5 句学习资料 → POST /api/taskflow/tasks + /tasks/{id}/run",
+    "expected": "受理→规划→执行→审核 pass→交付；产出知识点与题，事件链齐全",
+    "method": "auditor.review 逐字核对引文 + taskflow_events 状态序列",
+    "actual": {
+      "status": "delivered",
+      "verdict": "pass",
+      "kps": 6,
+      "items": 12,
+      "event_chain": [
+        "create",
+        "plan",
+        "execute",
+        "submit",
+        "pass"
+      ],
+      "rounds": 1
+    },
+    "evidence": [
+      "tests/test_taskflow.py::test_run_reaches_delivered_with_full_event_chain",
+      "tests/test_pipeline.py::test_http_smoke",
+      "taskflow_events 表（from/to/action/actor/note/detail）"
+    ]
+  },
+  "T2": {
+    "category": "边界或无效输入",
+    "input": "① bad.exe（不支持类型）② 空文本 ③ 超过 25MB 的文本",
+    "expected": "UNSUPPORTED_FILE / EMPTY_FILE / FILE_TOO_LARGE；不建资料，超限类不起子进程",
+    "method": "HTTP 状态码 + error_code + sandbox_jobs 留痕",
+    "actual": [
+      {
+        "filename": "bad.exe",
+        "code": "UNSUPPORTED_FILE",
+        "http": 400,
+        "sandbox_job": {
+          "status": "error",
+          "code": "UNSUPPORTED_FILE"
+        }
+      },
+      {
+        "filename": "empty.txt",
+        "code": "EMPTY_FILE",
+        "http": 400,
+        "sandbox_job": {
+          "status": "error",
+          "code": "EMPTY_FILE"
+        }
+      },
+      {
+        "filename": "huge.txt",
+        "code": "FILE_TOO_LARGE",
+        "http": 413,
+        "sandbox_job": {
+          "status": "error",
+          "code": "FILE_TOO_LARGE"
+        }
+      }
+    ],
+    "evidence": [
+      "tests/test_docparse.py::test_unsupported_empty_and_corrupt",
+      "tests/test_docparse.py::test_too_large",
+      "tests/test_sandbox.py::test_oversize_file_rejected_before_spawn",
+      "tests/test_sandbox.py::test_unsupported_file_error_code_survives_sandbox"
+    ]
+  },
+  "T3": {
+    "category": "故障与协作异常",
+    "input": "① 模型桥不可用 ② 审核层持续给软问题至返工上限 ③ 审核层判硬违规（伪造引文）",
+    "expected": "① 降级并标 degraded ② RETRY_EXHAUSTED 转人工 ③ fail → takeover",
+    "method": "runs.degraded / origin / taskflow_events 的 actor 与动作链",
+    "actual": {
+      "model_bridge": {
+        "online": false,
+        "degraded": true,
+        "reason": "HTTPError: HTTP Error 502: Bad Gateway",
+        "note": "按设计降级到离线规则并标 degraded，不编造内容"
+      },
+      "返工达上限": {
+        "status": "exception",
+        "events": [
+          "create",
+          "plan",
+          "execute",
+          "submit",
+          "rework",
+          "submit",
+          "rework",
+          "submit",
+          "reject",
+          "takeover"
+        ],
+        "takeover": true
+      },
+      "审核层硬违规": {
+        "status": "exception",
+        "events": [
+          "create",
+          "plan",
+          "execute",
+          "submit",
+          "reject",
+          "takeover"
+        ],
+        "takeover": true
+      }
+    },
+    "evidence": [
+      "tests/test_pipeline.py::test_llm_down_falls_back",
+      "tests/test_taskflow.py::test_rework_cap_is_two_then_takeover",
+      "tests/test_taskflow.py::test_hard_violation_ends_in_takeover"
+    ]
+  },
+  "T4": {
+    "category": "隔离与安全",
+    "input": "越界读 ../secret.txt、外部命令、联网、睡 30s 限 1.5s、超内存申请",
+    "expected": "PATH_BLOCKED / COMMAND_BLOCKED / NETWORK_BLOCKED / SANDBOX_TIMEOUT / RESOURCE_EXCEEDED，作业目录清理",
+    "method": "sandbox_jobs.code + killed + 退出码 + 反向对照（作业目录内仍可读）",
+    "actual": [
+      {
+        "case": "越界文件访问",
+        "status": "blocked",
+        "code": "PATH_BLOCKED",
+        "killed": false,
+        "cleaned": true,
+        "duration_ms": 122.7
+      },
+      {
+        "case": "禁止命令",
+        "status": "blocked",
+        "code": "COMMAND_BLOCKED",
+        "killed": false,
+        "cleaned": true,
+        "duration_ms": 128.9
+      },
+      {
+        "case": "禁止联网",
+        "status": "blocked",
+        "code": "NETWORK_BLOCKED",
+        "killed": false,
+        "cleaned": true,
+        "duration_ms": 161.3
+      },
+      {
+        "case": "超时被终止",
+        "status": "timeout",
+        "code": "SANDBOX_TIMEOUT",
+        "killed": true,
+        "cleaned": true,
+        "duration_ms": 1516.7
+      },
+      {
+        "case": "资源超限被终止",
+        "status": "resource",
+        "code": "RESOURCE_EXCEEDED",
+        "killed": false,
+        "cleaned": true,
+        "duration_ms": 149.3
+      }
+    ],
+    "evidence": [
+      "tests/test_sandbox.py 21 项（隔离三测三小项全覆盖）",
+      "tests/test_sandbox.py::test_read_inside_job_dir_still_allowed（反向对照）",
+      "tests/test_sandbox.py::test_limits_are_per_job_and_do_not_leak"
+    ]
+  }
+}

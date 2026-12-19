@@ -1,0 +1,262 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-19 15:28:17",
+  "course_item": "三、测试与应用验证 · 与单智能体或脚本基线公平对比",
+  "fairness": {
+    "input": "同一份固定 5 句学习资料（见 fixed_input）",
+    "evaluator": "同一个 auditor.review（8 检查项）+ 同一 validate_question / quote_in_source",
+    "temperature": "不适用：两臂均为确定性离线规则",
+    "environment": "同一台机器、同一进程、同一 Python 解释器",
+    "repeats": 3,
+    "aggregation": "算术均值",
+    "a_arm": "单次脚本直出：绕过 L1 状态机 / L2.5 审核层 / 沙箱 / 批准，直接调底层出题器一次交卷",
+    "b_arm": "多级系统：TaskFlow.create + run（受理→规划→执行→审核→交付，含事件日志与返工闸门）",
+    "evaluation_is_out_of_flow": "耗时与调用次数只计被测流程；产物质量用流程外统一评测器判"
+  },
+  "fixed_input": "函数是组织好的、可以重复使用的一段代码。\nprint 负责把内容显示到屏幕上，它不会改变变量的值。\nreturn 负责把计算结果交回给调用函数的地方。\n变量是给数据起的名字，赋值语句用等号把右边的值存进左边的变量。\n列表是一种可以按顺序存放多个元素的数据结构，用方括号表示。",
+  "arms": {
+    "A_script": [
+      {
+        "run": 1,
+        "ms": 0.55,
+        "calls": 19,
+        "governance_actions": 0,
+        "model_calls": 0,
+        "status": null,
+        "flow_verdict": null,
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      },
+      {
+        "run": 2,
+        "ms": 0.25,
+        "calls": 19,
+        "governance_actions": 0,
+        "model_calls": 0,
+        "status": null,
+        "flow_verdict": null,
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      },
+      {
+        "run": 3,
+        "ms": 0.21,
+        "calls": 19,
+        "governance_actions": 0,
+        "model_calls": 0,
+        "status": null,
+        "flow_verdict": null,
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      }
+    ],
+    "B_system": [
+      {
+        "run": 1,
+        "ms": 221.5,
+        "calls": 19,
+        "governance_actions": 5,
+        "model_calls": 0,
+        "status": "delivered",
+        "flow_verdict": "pass",
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      },
+      {
+        "run": 2,
+        "ms": 217.58,
+        "calls": 19,
+        "governance_actions": 5,
+        "model_calls": 0,
+        "status": "delivered",
+        "flow_verdict": "pass",
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      },
+      {
+        "run": 3,
+        "ms": 218.33,
+        "calls": 19,
+        "governance_actions": 5,
+        "model_calls": 0,
+        "status": "delivered",
+        "flow_verdict": "pass",
+        "items": 12,
+        "legal": 12,
+        "grounded": 12,
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_verdict": "pass",
+        "review_checks": {
+          "artifact_present": true,
+          "output_length": true,
+          "no_internal_marker": true,
+          "items_nonempty": true,
+          "quote_grounded": true,
+          "answer_valid": true,
+          "explanation_present": true,
+          "origin_declared": true
+        }
+      }
+    ]
+  },
+  "metrics": {
+    "A_script": {
+      "success_rate": 100.0,
+      "quality": {
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_pass_rate": 100.0,
+        "composite": 100.0,
+        "note": "composite 为三项等权合成（自定义口径，非课程官方指标）"
+      },
+      "latency_ms": 0.34,
+      "calls": 19,
+      "governance_actions": 0,
+      "model_calls": 0
+    },
+    "B_system": {
+      "success_rate": 100.0,
+      "quality": {
+        "legal_rate": 100.0,
+        "quote_rate": 100.0,
+        "review_pass_rate": 100.0,
+        "composite": 100.0,
+        "note": "composite 为三项等权合成（自定义口径，非课程官方指标）"
+      },
+      "latency_ms": 219.14,
+      "calls": 19,
+      "governance_actions": 5,
+      "model_calls": 0
+    }
+  },
+  "fault_injection": {
+    "injected_defect": "第 1 题引文替换为原文中不存在的句子（这句话书上根本没有，是注入的伪造引文。）",
+    "same_evaluator": "auditor.review",
+    "A_script": {
+      "blocked": false,
+      "delivered_with_defect": true,
+      "evaluator_verdict": "fail",
+      "issues": [
+        "quote_grounded"
+      ],
+      "governance_actions": 0
+    },
+    "B_system": {
+      "blocked": true,
+      "delivered_with_defect": false,
+      "status": "exception",
+      "flow_verdict": "fail",
+      "events": [
+        "create",
+        "plan",
+        "execute",
+        "submit",
+        "reject",
+        "takeover"
+      ],
+      "takeover": true,
+      "governance_actions": 6
+    },
+    "intercept_rate": {
+      "A_script": 0.0,
+      "B_system": 100.0
+    },
+    "note": "两臂注入的是同一种缺陷、用同一个评测器；差异只来自治理层闸门"
+  },
+  "cost_model": {
+    "formula": "费用 = 模型调用次数 × 平均 token/次 × 单价",
+    "model_calls": 0,
+    "local_model_price": 0,
+    "estimated_fee_cny": 0,
+    "note": "本实验两臂均为本地离线规则，模型调用 0 次，费用 0 元；若接入云端按上式另算，并需另记 CPU/墙钟时间成本（见 latency_ms），不虚构单价。"
+  },
+  "benefit_and_cost": {
+    "benefit": [
+      "B 臂产物必须过审核层逐字引文核验才进交付，A 臂无此闸门",
+      "B 臂有状态机、返工 ≤2、批准指纹与人工接管，异常有去向；A 臂一次直出无留痕",
+      "B 臂解析走受限子进程（凭据/路径/命令/网络/资源隔离），A 臂不经沙箱"
+    ],
+    "cost": {
+      "extra_governance_actions": 5,
+      "extra_latency_ms": 218.8,
+      "note": "多出的动作是状态机事件与审核检查项；多出的耗时主要是闭环调度与审核，不含文件解析沙箱（本闭环为旁路执行，不写资料库）"
+    }
+  },
+  "honesty": [
+    "脚本基线与系统底层出题器同源（都是 app/offline_nlp.py），因此对比的是「L1 状态机 + L2.5 审核层 + 沙箱治理层带来的收益与成本」，不是不同模型之间的优劣。",
+    "调用次数口径：1 次拆解 + 每知识点 1 次出题 + 每题 1 次合法性校验（两臂一致）；治理层额外动作单列，不与底层调用次数混算。",
+    "天花板效应：正常输入下两臂质量指标全部 100%，该口径无区分度，不能据此宣称「质量优于基线」；故补扰动测试（注入伪造引文）量化治理层的拦截能力。",
+    "本脚本为自评，不是第三方评测；数字可复跑复算，最终以老师/助教复核为准。"
+  ]
+}
