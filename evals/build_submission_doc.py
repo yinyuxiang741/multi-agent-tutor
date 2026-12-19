@@ -100,7 +100,7 @@ def _task_log() -> list[str]:
     ]
     for i, e in enumerate(evs, 1):
         ts = datetime.fromtimestamp(e["created_at"]).strftime("%H:%M:%S")
-        detail = (e["detail"] or "")[:110].replace("|", "\\|")
+        detail = _slim_detail(e["detail"] or "", e["note"] or "")
         out.append(f"| {i} | {ts} | `{e['action']}` | {e['from_status'] or '—'} → {e['to_status']} | "
                    f"{e['actor']} | {detail or e['note']} |")
     out += ["", "审批记录（`approvals`）："]
@@ -114,7 +114,24 @@ def _task_log() -> list[str]:
     return out
 
 
+def _slim_detail(raw: str, note: str) -> str:
+    """把事件 detail 压成一段**闭合**的 JSON 摘要，避免硬截断留下半个对象。"""
+    try:
+        d = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        d = {}
+    if isinstance(d, dict):
+        keep = {k: d[k] for k in ("evidence", "chars", "decision", "content_hash", "approval_id") if k in d}
+        rv = d.get("review")
+        if isinstance(rv, dict):
+            keep["review"] = {k: rv[k] for k in ("verdict", "hard_count", "soft_count", "checked_items") if k in rv}
+        d = keep or ({"note": note} if note else {})
+    s = json.dumps(d, ensure_ascii=False).replace("|", "\\|")
+    return s[:220] + "…" if len(s) > 220 else s
+
+
 def main() -> int:
+    from app.evolution import gate as gate_mod  # 阈值单源，避免文档与代码各写一份
     base = _j(ROOT / "evals" / "baseline_report.json")
     cal = _j(ROOT / "evals" / "grading_calibration.json")
     manifest = _j(EV / "evidence_manifest.json") if (EV / "evidence_manifest.json").is_file() else {}
@@ -126,6 +143,9 @@ def main() -> int:
     a, b = base["metrics"]["A_script"], base["metrics"]["B_system"]
     fi = base["fault_injection"]
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8").strip()
+    # 注释行是给维护者看的说明，不进正文依赖清单
+    req_names = [x.split(">")[0].split("==")[0].strip() for x in req.splitlines()
+                 if x.strip() and not x.lstrip().startswith("#")]
     endpoints = len(re.findall(r"@app\.(?:get|post|put|delete)\(", (ROOT / "app" / "server.py").read_text(encoding="utf-8")))
     skills = _skill_paths()
     if not skills:
@@ -170,8 +190,18 @@ def main() -> int:
         f"{counts['knowledge_points']} 个知识点、{counts['questions']} 道题；"
         "上传讲义 → 解析（受限子进程）→ 拆知识点/出题 → 作答批改 → 错题按「当天→1d→3d→连对 3 次掌握」复习"
         " → 计时与待办进入「今天」页。第七章给出一条任务的完整日志。")
-    add(f"- **依赖来源**：{', '.join(x.split('>')[0].split('==')[0].strip() for x in req.splitlines())}"
-        "（见 `requirements.txt`）；模型桥为本机 11435，可用 `MULTIAGENT_LLM_MODE=offline` 完全离线。")
+    if ce:
+        add("- **真实使用记录**（谁用 / 跑了什么 / 输出是否被采纳，全部来自本机留痕，不虚构第三方试用）："
+            "使用者 = 学生本人（本机取证），无外部用户试用数据；"
+            f"实际跑过 `tf_b3b0082a61`（文档取证）与 `{ce['task']['id']}`（干净环境）两条完整任务链、"
+            f"离线 demo `run={ce['demo']['run_id']}`、两轮真实进化 cycle 与双版本同题批改。"
+            "输出被采纳三处：前者的 6 知识点 / 12 题成为第七节完整任务日志，"
+            f"后者的 {ce['task']['evidence']['kps']} 知识点 / {ce['task']['evidence']['items']} 题成为第三节实测表，"
+            "晋升的 `clause_equivalents` 被真实批改端点采用（版本 1 判 `wrong`、版本 2 判 `correct`）；"
+            "「采纳」仅指被本文档取证与业务策略采用，不等于外部用户验收。")
+    add(f"- **依赖来源**：{', '.join(req_names)}"
+        "（见 `requirements.txt`；OCR 为 Python <3.13 的可选依赖，按 PEP 508 标记跳过）；"
+        "模型桥为本机 11435，可用 `MULTIAGENT_LLM_MODE=offline` 完全离线。")
     add("- **个人贡献**：11 个原子智能体与注册表、L1 `TaskFlow` 8 状态 13 动作、L2.5 `auditor` 8 检查项、"
         "Sandbox、`app/evolution/` 五模块、3 个学科技能、10 视图前端、"
         f"{n_tests or '实测值见 evals/'} 项测试与 evals 资产；"
@@ -247,14 +277,17 @@ def main() -> int:
         add(f"- 工具调用：demo 追踪 {ce['demo']['trace_count']} 个步骤（"
             f"{' / '.join(ce['demo']['trace_steps'])}）；任务由 L1 `TaskFlow` 委派，审核由 L2.5 `auditor` 出 "
             f"{rev.get('verdict')}，证据 `{ev}`。")
-        for e in ce["errors"]:
-            add(f"- 错误 / 降级：{e}")
+        if ce.get("errors"):
+            add(f"- 错误 / 降级（{len(ce['errors'])} 条，均如实保留）："
+                + "；".join(ce["errors"]) + "。")
         add("")
         add("**进化评估门阈值**（课程四「质量、成本、延迟及安全阈值」）："
             f"`max_calls={ce['evolution_status']['thresholds']['max_calls']}`、"
             f"`max_latency_ms={ce['evolution_status']['thresholds']['max_latency_ms']}`、"
             f"`max_cost_units={ce['evolution_status']['thresholds']['max_cost_units']}`、"
-            f"`min_kappa={ce['evolution_status']['thresholds']['min_kappa']}`；"
+            f"`min_kappa={ce['evolution_status']['thresholds']['min_kappa']}`、"
+            f"`max_hard_violations={gate_mod.threshold_limits()['max_hard_violations']}`"
+            "（独立安全阈值，取自 L2.5 `auditor.review` 的 `hard_count`）；"
             "一次候选评测实测 151 次批改调用、约 2.8ms、0 次模型调用（0 成本），全部由代码计数/计时，"
             "超标即拒绝并写明原因（专项测试 `tests/test_evolution_thresholds.py`）。")
     else:

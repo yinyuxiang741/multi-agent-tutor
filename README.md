@@ -81,7 +81,7 @@ python run_cli.py serve --port 8765
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-**205 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_evolution_holdout.py` 10 项（保留测试门槛 / 只读 / κ 口径一致 / 引擎留痕）+ `test_evolution_thresholds.py` 9 项（成本 / 延迟 / 调用次数阈值、κ 不换尺子、引擎留痕、不污染真实留档）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
+**216 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_evolution_holdout.py` 10 项（保留测试门槛 / 只读 / κ 口径一致 / 引擎留痕）+ `test_evolution_thresholds.py` 11 项（成本 / 延迟 / 调用次数 / 安全阈值、与 auditor 硬违规联动、κ 不换尺子、引擎留痕、不污染真实留档）+ `test_llm_quota.py` 9 项（日配额记账、超限 429、不降级、SQLite ledger）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
 
 新增解析能力后，建议同时跑审计探针与校准门禁：`python evals/audit_probe.py`、`python evals/calibrate_grading.py`。
 课程要求的 4 例固定测试与脚本基线对比：`python evals/baseline_compare.py`（真实取数，写 `evals/fixed_cases.json`、`evals/baseline_report.json`、`evals/fixed_tests.md`），见第十三节。
@@ -107,7 +107,7 @@ multi-agent-tutor/
 │   ├── taskflow.py         L1 治理层：任务状态机 + 审批闸门 + 审核—返工闭环
 │   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表 + PERMISSIONS 权限声明）
 │   └── static/index.html   单页工作台（十个视图）
-├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow / test_evolution_holdout / test_evolution_thresholds（205 项）
+├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow / test_evolution_holdout / test_evolution_thresholds / test_llm_quota（216 项）
 ├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比 + POSIX 沙箱探针校验 + evolution_evidence.py / build_submission_doc.py / collect_clean_env_evidence.py / check_submission_assets.py + evolution_evidence/ 与 clean_env_evidence/ 证据
 ├── .github/workflows/      ci.yml（test job：单测 + 校准门禁 + 审计探针；sandbox-posix job：隔离三测 + 基线脚本 + rlimit 断言）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
@@ -180,7 +180,7 @@ multi-agent-tutor/
 ### 反思与评估门 `app/evolution/reflect.py` / `gate.py`
 
 - 反思规则（按优先级）：编造引文 → 建议；学生投诉（简答）→ 同义对 / 整句等价 / 调阈值；学生点没用 → 建议；降级运行 → 建议；新产出采纳率低 → 建议。
-- 评估门（全部满足才晋升）：① 投诉题用候选策略重判变成 `correct`；② Golden Set 原来对的题零回退；③ 正确数不低于基线且加权 κ ≥ 0.75；④ 没有目标题时必须多对至少 1 题；⑤ **独立留出集**（`evals/grading_holdout.json`，N=15、κ=0.8611）零回退、正确数不降、κ ≥ 0.75；⑥ **成本 / 延迟 / 调用次数阈值**（`max_calls=200`、`max_latency_ms=1000`、`max_cost_units=0`），一次候选评测实测 151 次批改调用、约 2.8ms、0 次模型调用，全部由代码计数/计时，超标即拒绝并写明原因。改进模块（`reflect` / 候选生成）不读 holdout，只在 `gate.evaluate_candidate` 里被只读评估；κ 口径与 `evals/calibrate_grading.py` 一致。
+- 评估门（全部满足才晋升）：① 投诉题用候选策略重判变成 `correct`；② Golden Set 原来对的题零回退；③ 正确数不低于基线且加权 κ ≥ 0.75；④ 没有目标题时必须多对至少 1 题；⑤ **独立留出集**（`evals/grading_holdout.json`，N=15、κ=0.8611）零回退、正确数不降、κ ≥ 0.75；⑥ **成本 / 延迟 / 调用次数阈值**（`max_calls=200`、`max_latency_ms=1000`、`max_cost_units=0`），一次候选评测实测 151 次批改调用、约 2.8ms、0 次模型调用，全部由代码计数/计时；⑦ **独立安全阈值** `max_hard_violations=0`，取自 L2.5 `auditor.review` 的 `hard_count`，超标即拒绝并写明原因。改进模块（`reflect` / 候选生成）不读 holdout，只在 `gate.evaluate_candidate` 里被只读评估；κ 口径与 `evals/calibrate_grading.py` 一致。
 - 拒绝也留痕：`history.jsonl` 记录每次候选的策略与拒绝原因；同一教训累计 2 次未通过则标 `rejected`，再次被投诉会重新打开。
 
 ### 落盘与接口
@@ -191,7 +191,7 @@ multi-agent-tutor/
 - CLI：`python run_cli.py evolve status | cycle | rollback --version N`（可加 `--json`、`--dir`）。
 - 批改子智能体（`app/agents/grader_agent.py`）每次批改读当前生效策略；没跑过迭代时就是默认规则，与旧版行为一致。
 - 工作台左侧「自我迭代」卡片显示当前版本、奖励记录数、待处理教训数；「跑一轮」触发反思 + 迭代；批改结果下方有「有用 / 这题判错了」反馈按钮。
-- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），落地当时全量 100 项（现为 205 项，见第四节）。
+- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），落地当时全量 100 项（现为 216 项，见第四节）。
 
 
 ## 九、统一平台（院长层 `app/dean.py`）
@@ -213,7 +213,7 @@ multi-agent-tutor/
 - **技能文件**：读写目录 `~/.workbuddy/skills`（`MULTIAGENT_SKILLS_DIR` 可覆盖）；生成的 SKILL.md 沿用 `jiaocai-yyx` 的 12 节模板，description 不带触发词、写明仅显式 `@skill` 加载；同名已存在返回 409 `SKILL_EXISTS`，需 `overwrite=true`；知识点 <3 返回 400 `TOO_THIN`。
 - **学科助手四模式**：讲概念（匹配知识点 / 技能知识地图 → 一句话 + 原文依据 + 容易错 + 轮到你）；带做题（按主题抽题，只返回公开字段，不含答案）；查漏洞（按掌握度排出最该补的 3~5 个点）；考前串（技能的知识地图 + 断点 + 失分点）。
 - **路径与健壮**：技能名只允许 `[A-Za-z0-9_\-\u4e00-\u9fff]{1,64}`，防目录穿越。
-- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），落地当时全量 113 项（现为 205 项，见第四节）。
+- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），落地当时全量 113 项（现为 216 项，见第四节）。
 
 
 ## 十、融合：把两套系统炼成一套（`app/fusion.py` + 11 个子智能体）
@@ -390,7 +390,7 @@ python evals/baseline_compare.py
 
 `ci.yml` 现有两个 job（均 ubuntu-latest / Python 3.11）：
 
-- `test`：当时 186 项单测 + 校准门禁 + 审计探针（现为 205 项，见第四节）。
+- `test`：当时 186 项单测 + 校准门禁 + 审计探针（现为 216 项，见第四节）。
 - `sandbox-posix`：隔离三测（`tests/test_sandbox.py` 21 项）→ `evals/baseline_compare.py`（含 T4 五类沙箱探针）→ `evals/sandbox_posix_check.py`（POSIX rlimit 专属断言），并把四份报告上传为 artifact。
 
 `evals/sandbox_posix_check.py` 逐条断言五个探针的错误码 / `killed` / `cleaned` / `platform`，另验证 `RLIMIT_CPU`（忙循环被 CPU 限额终止）、`RLIMIT_AS`、rlimit 下解析可用、凭据不继承、`os.killpg` 进程组强杀；非 POSIX 打印 SKIP，报告落在 `evals/sandbox_posix_report.json`（CI 生成，已忽略）。
@@ -411,14 +411,22 @@ python evals/baseline_compare.py
 - `evals/evolution_evidence.py` 把 `data/evolution/` 三份留档与 `/api/evolution/status` 导出为 `evals/evolution_evidence/`：`snapshot_{episodes,history,state,status}.json`、`evidence_manifest.json`（含每个文件 sha256 前 16 位）、`evolution_report.md`；同目录另有两轮 HTTP 往返、回滚与双版本批改的原始响应。
 - 第 7 项「完整任务日志」由真实任务 `tf_b3b0082a61` 的 `taskflow_events`（7 条）+ `approvals` + `runs`/`sandbox_jobs` 汇总，HTTP 证据为 `log_task_*.json`。
 - 第 4 项补齐架构图 / 时序图（mermaid）、11 项 `PERMISSIONS` 权限表与 SOP 对照表；第 3 项的**干净环境启动实测已完成**（见第十六节），文档 ⏳ 清零。
-- 验收：205 项单测通过（新增 `tests/test_evolution_holdout.py` 10 项、`tests/test_evolution_thresholds.py` 9 项）、审计探针 10.00 PASS、校准门禁 exit=0、8765 `/api/health` 200；`/api/evolution/status` 的 `holdout` 段为 `n=15, κ=0.8611, pass=true`，`versions=[1,2]`。
+- 验收：216 项单测通过（新增 `tests/test_evolution_holdout.py` 10 项、`tests/test_evolution_thresholds.py` 11 项、`tests/test_llm_quota.py` 9 项）、审计探针 10.00 PASS、校准门禁 exit=0、8765 `/api/health` 200；`/api/evolution/status` 的 `holdout` 段为 `n=15, κ=0.8611, pass=true`，`versions=[1,2]`。
 - **边界（如实写）**：进化证据与文档均为自评，金标/第二评分器是规则或 AI 标注，无真人双评；评估门已设成本 / 延迟 / 调用次数阈值（见第八节），但阈值是设定的上限、不是真人评测；沙箱仍非容器级隔离。最终成绩以老师/助教复核为准。
 
 ## 十六、干净环境实测与交付资产加固（2026-12-19 收尾）
 
-- **干净环境实测**：全新 venv（Python 3.13.14）+ 仓库副本（排除 `data/` 与 `.git`），按文档三节命令跑 `demo`、服务（8799）、完整任务链。首次 `pip install` 真实失败：`rapidocr-onnxruntime>=1.3` 在 3.13 无可用版本（最高 1.2.3 且要求 <3.13）；`requirements.txt` 改用 PEP 508 标记 `>=1.2,<1.3 ; python_version < "3.13"`，OCR 明确为可选依赖（`docparse.py` 延迟导入，缺失时 `OCR_UNAVAILABLE` 降级），`tests/test_docparse.py` 的 OCR 用例随之 `skipUnless` 可选包。修复后装 38 个包、205 项单测 OK（skipped=1）、`/api/health` ok、任务 `tf_6d37e4fc40` 到 `closed`（7 条事件、审核 pass 10 项检查、5 知识点/10 题、批准 `ap_d16d4773a7`）。
+- **干净环境实测**：全新 venv（Python 3.13.14）+ 仓库副本（排除 `data/` 与 `.git`），按文档三节命令跑 `demo`、服务（8799）、完整任务链。首次 `pip install` 真实失败：`rapidocr-onnxruntime>=1.3` 在 3.13 无可用版本（最高 1.2.3 且要求 <3.13）；`requirements.txt` 改用 PEP 508 标记 `>=1.2,<1.3 ; python_version < "3.13"`，OCR 明确为可选依赖（`docparse.py` 延迟导入，缺失时 `OCR_UNAVAILABLE` 降级），`tests/test_docparse.py` 的 OCR 用例随之 `skipUnless` 可选包。修复后装 38 个包、当时 205 项单测 OK（skipped=1）、`/api/health` ok、任务 `tf_6d37e4fc40` 到 `closed`（7 条事件、审核 pass 10 项检查、5 知识点/10 题、批准 `ap_d16d4773a7`）。
 - 原始日志、HTTP 响应与 `clean_env_report.json` 在 `evals/clean_env_evidence/`；`evals/collect_clean_env_evidence.py` 从这些文件实时汇总，文档三节的实测表与「任务编号 / 角色活动 / 工具调用 / 错误」由它驱动，**不手抄、不预填**。
 - **附录 A 可复现**：3 份 SKILL.md 逐字快照进 `skills/`（sha256 与本机用户级技能目录一致），`build_submission_doc.py` 优先读仓库快照、本机路径回退；`evals/check_submission_assets.py` 校验证据清单 sha256 与文档八节 / 附录 A(3) / 附录 B(≥35) / 代码块配对 / 无 ⏳。
 - `evolution_evidence.py` 修了清单自引用哈希：`files` 只锁不可变证据，含时间戳的清单自身与报告不列入；重跑后 20 个证据文件 sha256 全对。
 - CI 新增 `submission-doc` job（第三个），在 Linux 干净环境复跑文档生成与资产自检；现有 `test` / `sandbox-posix` 两 job 不动。
 - **边界（如实写）**：干净环境用的是 Python 3.13，OCR 可选依赖被跳过（CI 用 3.11 会安装）；这不是容器级隔离，也不是真人双评。
+
+## 十七、按课程量表复评后的梯度收尾（2026-12-19 夜）
+
+- 依 `@skill pingfen-yyx` 临时评价模式按课程 PDF「六、评分规则」逐维评分卡：**91.5/100（基础 87/95 + 选做 4.5/5），自评 L0，保守区间 88~91.5，待老师/助教复核**。扣分集中在「全局调用/预算配额」与「远端 CI 未闭环」两处。
+- **全局配额落地**：`app/llm.py` 加 `DAILY_CALL_LIMIT=300`（`MULTIAGENT_DAILY_CALL_LIMIT` 可覆盖）、`LLMQuotaExceeded` 与 `usage()`；`store.py` 加 `model_calls` 表按本地日记账，L1 编排器注入 SQLite ledger；超限由 HTTP 层返回**真实 429** + `error_code=DAILY_CALL_LIMIT`，不降级、不静默转离线；`GET /api/llm/quota` 可观察。文档四节补「协作机制四项限制」表（`调用次数 / 耗时 / 预算 / 质量返工停止`）。
+- **独立安全阈值**：`gate.py` 加 `MAX_HARD_VIOLATIONS=0` 与 `audit_review` 参数，`hard_count` 取自 `auditor.review`，超标写可读拒绝原因；`threshold_limits()` 为单源，κ 口径不变。
+- **文档生成三处拼接修复**：`_slim_detail()` 输出闭合 JSON（不再硬截断 110 字）、三节错误/降级合并成一段、依赖行过滤 `#` 注释；另补「真实使用记录」（谁用/跑了什么/输出被采纳，全部来自本机留痕，明确无第三方试用）。`项目文档.md` 复跑后八节齐全、⏳=0、4-fence 76 配对、资产自检 OK。
+- **诚实边界**：含 `submission-doc` 三 job 的 CI 全绿记录**尚未实测到** —— 本地修复提交（`4b081d6` 及本轮两次提交）连续遇代理 `CONNECT tunnel failed 502` / `schannel missing close_notify`，远端 HEAD 仍 `d80d24e`，最新 CI run `50466443636` 的 `submission-doc` 为红；文档五节因此**没有**把 CI run 号换成新的绿 run（不编数字）。代理恢复后 `git push origin main` 即可触发新一轮验证。
