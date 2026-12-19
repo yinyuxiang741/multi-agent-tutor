@@ -1,0 +1,628 @@
+{
+  "version": "v1.1",
+  "created_at": "2026-12-19",
+  "levels": 3,
+  "scale": ["wrong", "partial", "correct"],
+  "dimensions": ["verdict"],
+  "note": "批改 Golden Set：每条含题目（type/stem/options/answer/quote）、学生作答、金标 verdict（按 evals/grading_rubric.md v1 独立标注，未看批改器输出）。金标由 AI 按细则标注、未经真人复核；简答题的 key_points 为细则里的判定要点。",
+  "items": [
+    {
+      "id": "G-001", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "print",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "精确填出答案 print"
+    },
+    {
+      "id": "G-002", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": " Print ",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "大小写与首尾空白不影响对错"
+    },
+    {
+      "id": "G-003", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "答案是 print。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "答案包含在完整句子中，仍然答对"
+    },
+    {
+      "id": "G-004", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "return",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "答成了另一个函数 return"
+    },
+    {
+      "id": "G-005", "type": "cloze",
+      "stem": "如果函数里没有执行 return 语句，它会自动返回 ____。",
+      "options": [], "answer": "None",
+      "quote": "如果函数里没有执行 return 语句，它会自动返回 None。",
+      "student_answer": "None",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "精确填出答案 None"
+    },
+    {
+      "id": "G-006", "type": "cloze",
+      "stem": "如果函数里没有执行 return 语句，它会自动返回 ____。",
+      "options": [], "answer": "None",
+      "quote": "如果函数里没有执行 return 语句，它会自动返回 None。",
+      "student_answer": "null",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "null 是其它语言的写法，Python 里是 None"
+    },
+    {
+      "id": "G-007", "type": "cloze",
+      "stem": "在直角三角形中，两条直角边的平方和等于 ____ 的平方。",
+      "options": [], "answer": "斜边",
+      "quote": "在直角三角形中，两条直角边的平方和等于斜边的平方。",
+      "student_answer": "斜边",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "精确填出答案斜边"
+    },
+    {
+      "id": "G-008", "type": "cloze",
+      "stem": "在直角三角形中，两条直角边的平方和等于 ____ 的平方。",
+      "options": [], "answer": "斜边",
+      "quote": "在直角三角形中，两条直角边的平方和等于斜边的平方。",
+      "student_answer": "直角边",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "勾股定理里应是斜边，不是直角边"
+    },
+    {
+      "id": "G-009", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "A",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "选项字母 A 对应正确选项"
+    },
+    {
+      "id": "G-010", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "直接写正确选项全文"
+    },
+    {
+      "id": "G-011", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "选A",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "带「选」字的选项字母，意思明确是 A"
+    },
+    {
+      "id": "G-012", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "a",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "小写选项字母等价于大写"
+    },
+    {
+      "id": "G-013", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "C",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "选了错误选项 C"
+    },
+    {
+      "id": "G-014", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "E",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "本题只有 A-D 四个选项，E 是无效选项"
+    },
+    {
+      "id": "G-015", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "",
+      "gold": {"verdict": "wrong", "error_type": "未作答"},
+      "why": "空白作答"
+    },
+    {
+      "id": "G-016", "type": "choice",
+      "stem": "关于「return」，下列哪一项最符合资料原意？",
+      "options": ["return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。", "return 负责把内容显示到屏幕上。", "return 用来接收用户输入。", "资料里没有提到「return」"],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "答案是 B",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "B 是错误选项"
+    },
+    {
+      "id": "G-017", "type": "choice",
+      "stem": "关于「return」，下列哪一项最符合资料原意？",
+      "options": ["return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。", "return 负责把内容显示到屏幕上。", "return 用来接收用户输入。", "资料里没有提到「return」"],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "Ａ",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "全角字母 Ａ 等价于 A"
+    },
+    {
+      "id": "G-018", "type": "choice",
+      "stem": "关于「return」，下列哪一项最符合资料原意？",
+      "options": ["return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。", "return 负责把内容显示到屏幕上。", "return 用来接收用户输入。", "资料里没有提到「return」"],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "D",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "选了错误选项 D"
+    },
+    {
+      "id": "G-019", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "错",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "原句是「不会改变」，题干说反了，应为错"
+    },
+    {
+      "id": "G-020", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "×",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "× 表示错"
+    },
+    {
+      "id": "G-021", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "不对",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "「不对」表示错"
+    },
+    {
+      "id": "G-022", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "对",
+      "gold": {"verdict": "wrong", "error_type": "细节混淆"},
+      "why": "判断反了"
+    },
+    {
+      "id": "G-023", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "可能吧",
+      "gold": {"verdict": "wrong", "error_type": "未作答"},
+      "why": "没有给出对/错的判断，按未作答处理"
+    },
+    {
+      "id": "G-024", "type": "judge",
+      "stem": "判断正误：return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "options": [], "answer": "对",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "对",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "与原文一致，应为对"
+    },
+    {
+      "id": "G-025", "type": "judge",
+      "stem": "判断正误：return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "options": [], "answer": "对",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "正确",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "「正确」表示对"
+    },
+    {
+      "id": "G-026", "type": "judge",
+      "stem": "判断正误：return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "options": [], "answer": "对",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "错",
+      "gold": {"verdict": "wrong", "error_type": "细节混淆"},
+      "why": "判断反了"
+    },
+    {
+      "id": "G-027", "type": "judge",
+      "stem": "判断正误：return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "options": [], "answer": "对",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "false",
+      "gold": {"verdict": "wrong", "error_type": "细节混淆"},
+      "why": "false 表示错，判断反了"
+    },
+    {
+      "id": "G-028", "type": "judge",
+      "stem": "判断正误：return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "options": [], "answer": "对",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "student_answer": "√",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "√ 表示对"
+    },
+    {
+      "id": "G-029", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "原文照抄，两个要点都覆盖"
+    },
+    {
+      "id": "G-030", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 用来把内容显示到屏幕上，而且不会改变变量的值。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "同义改写（负责→用来、它→而且），两个要点都在"
+    },
+    {
+      "id": "G-031", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 会把内容显示在屏幕上，但是不会改变变量的值。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "换一种说法，两个要点都在"
+    },
+    {
+      "id": "G-032", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 负责把内容显示到屏幕上。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "只答出显示内容，漏了「不改变变量的值」"
+    },
+    {
+      "id": "G-033", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 不会改变变量的值。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "只答出不影响变量，漏了 print 的用途"
+    },
+    {
+      "id": "G-034", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 负责把计算结果交回给调用函数的地方。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "把 print 和 return 搞混了"
+    },
+    {
+      "id": "G-035", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "不知道",
+      "gold": {"verdict": "wrong", "error_type": "未作答"},
+      "why": "明确表示不会"
+    },
+    {
+      "id": "G-036", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "",
+      "gold": {"verdict": "wrong", "error_type": "未作答"},
+      "why": "空白作答"
+    },
+    {
+      "id": "G-037", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "原文照抄，两个要点都覆盖"
+    },
+    {
+      "id": "G-038", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 会把计算结果交回给调用它的地方，并马上结束当前函数。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "同义改写（会→负责、它→函数、马上→立刻），两个要点都在"
+    },
+    {
+      "id": "G-039", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 把计算结果交回给调用函数的地方。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "只答出交回结果，漏了结束函数执行"
+    },
+    {
+      "id": "G-040", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 会立刻结束当前函数的执行。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "只答出结束函数执行，漏了交回结果"
+    },
+    {
+      "id": "G-041", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 负责把内容显示到屏幕上。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "把 return 和 print 搞混了"
+    },
+    {
+      "id": "G-042", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 用来定义函数。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "把 return 和 def 搞混了"
+    },
+    {
+      "id": "G-043", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "原文照抄，三个要点都覆盖"
+    },
+    {
+      "id": "G-044", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "绿色植物利用光能，把二氧化碳和水合成有机物，同时释放氧气。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "换一种说法，三个要点都在"
+    },
+    {
+      "id": "G-045", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "绿色植物利用光能把二氧化碳和水合成有机物。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "漏了「释放氧气」这个要点"
+    },
+    {
+      "id": "G-046", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用会释放氧气。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "只覆盖「释放氧气」一个要点"
+    },
+    {
+      "id": "G-047", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用是动物把食物分解成能量的过程。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "说成动物分解食物，与原文相反"
+    },
+    {
+      "id": "G-048", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用只在晚上进行。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "与「利用光能」矛盾"
+    },
+    {
+      "id": "G-049", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "gold": {"verdict": "partial", "error_type": "概念混淆"},
+      "why": "要点1对；要点2说反了（会改变 vs 不会改变），按「部分要点答错」记 partial",
+      "kind": "hard"
+    },
+    {
+      "id": "G-050", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 不会把内容显示到屏幕上。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "把 print 的用途说反了，且没提变量，没有任何正确要点",
+      "kind": "hard"
+    },
+    {
+      "id": "G-051", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 用来把内容显示到屏幕上，而且会改变变量的值。",
+      "gold": {"verdict": "partial", "error_type": "概念混淆"},
+      "why": "要点1对；要点2说反了",
+      "kind": "hard"
+    },
+    {
+      "id": "G-052", "type": "short",
+      "stem": "请用自己的话说说「return」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "quote": "return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。",
+      "key_points": ["return 把计算结果交回给调用函数的地方", "return 立刻结束当前函数的执行"],
+      "student_answer": "return 会把计算结果送回给调用函数的地方，并立刻停止当前函数。",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "同义改写（送回→交回、停止→结束），两个要点都在",
+      "kind": "hard"
+    },
+    {
+      "id": "G-053", "type": "short",
+      "stem": "请用自己的话说说「print」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "key_points": ["print 把内容显示到屏幕上", "print 不会改变变量的值"],
+      "student_answer": "print 屏幕 内容 变量 值 显示",
+      "gold": {"verdict": "wrong", "error_type": "未作答"},
+      "why": "只堆关键词，没有形成完整意思，按未作答处理",
+      "kind": "hard"
+    },
+    {
+      "id": "G-054", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "return，不是 print",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "明确否定了 print，不能因为句子里出现 print 就判对",
+      "kind": "hard"
+    },
+    {
+      "id": "G-055", "type": "cloze",
+      "stem": "在 Python 中，____ 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "options": [], "answer": "print",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "不是 return，是 print",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "否定的是 return，最终答案是 print",
+      "kind": "hard"
+    },
+    {
+      "id": "G-056", "type": "judge",
+      "stem": "判断正误：print 负责把内容显示到屏幕上，它会改变变量的值。",
+      "options": [], "answer": "错",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "这句话是错的",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "「这句话是错的」明确表达了错",
+      "kind": "hard"
+    },
+    {
+      "id": "G-057", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "我选 A 选项",
+      "gold": {"verdict": "correct", "error_type": null},
+      "why": "带「我选…选项」的选项字母，明确是 A",
+      "kind": "hard"
+    },
+    {
+      "id": "G-058", "type": "choice",
+      "stem": "关于「print」，下列哪一项最符合资料原意？",
+      "options": ["print 负责把内容显示到屏幕上，它不会改变变量的值。", "print 负责把计算结果交回给调用函数的地方。", "print 用来定义函数。", "资料里没有提到「print」"],
+      "answer": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "quote": "print 负责把内容显示到屏幕上，它不会改变变量的值。",
+      "student_answer": "A 或 B",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "没有明确选一个答案，不能判对",
+      "kind": "hard"
+    },
+    {
+      "id": "G-059", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用需要绿色植物利用光能，并释放氧气。",
+      "gold": {"verdict": "partial", "error_type": "要点缺失"},
+      "why": "覆盖「利用光能」「释放氧气」，漏了「合成有机物」",
+      "kind": "hard"
+    },
+    {
+      "id": "G-060", "type": "short",
+      "stem": "请用自己的话说说「光合作用」是什么意思（可以回看资料里的原句）。",
+      "options": [],
+      "answer": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "quote": "光合作用是绿色植物利用光能把二氧化碳和水合成有机物并释放氧气的过程。",
+      "key_points": ["绿色植物利用光能", "把二氧化碳和水合成有机物", "释放氧气"],
+      "student_answer": "光合作用不是绿色植物利用光能，而是动物分解食物。",
+      "gold": {"verdict": "wrong", "error_type": "概念混淆"},
+      "why": "把光合作用说成动物分解食物，且否定了正确表述",
+      "kind": "hard"
+    }
+  ]
+}

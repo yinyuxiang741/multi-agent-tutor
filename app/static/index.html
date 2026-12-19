@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多级学习智能体</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#f5f6f8; --panel:#ffffff; --line:#e4e7ec; --text:#1b1f24; --muted:#6b7280;
+    --brand:#2f5597; --brand-soft:#e8eefb; --ok:#166534; --ok-bg:#dcfce7;
+    --warn:#92400e; --warn-bg:#fef3c7; --bad:#991b1b; --bad-bg:#fee2e2;
+    --radius:12px; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 12px rgba(16,24,40,.05);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+  button{font:inherit;cursor:pointer}
+  header{position:sticky;top:0;z-index:10;background:#1e3a6e;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.3px}
+  header .sub{font-size:12px;opacity:.8}
+  .pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:999px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#fbbf24}
+  .dot.on{background:#4ade80}
+  .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:16px 20px 48px;max-width:1400px;margin:0 auto}
+  @media (max-width:880px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  h2{font-size:15px;margin:0 0 10px}
+  h3{font-size:14px;margin:0 0 6px}
+  .side{display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:64px}
+  .mat{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 10px;margin-bottom:8px}
+  .mat:hover{border-color:var(--brand)}
+  .mat.active{border-color:var(--brand);background:var(--brand-soft)}
+  .mat b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mat span{font-size:12px;color:var(--muted)}
+  input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit;background:#fff;color:var(--text)}
+  textarea{min-height:150px;resize:vertical;line-height:1.7}
+  input:focus,textarea:focus{outline:2px solid #b6c8f0;border-color:var(--brand)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;color:var(--text)}
+  .btn:hover{border-color:var(--brand);color:var(--brand)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{background:#264780;color:#fff}
+  .btn.sm{padding:4px 9px;font-size:12px;border-radius:8px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .muted{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#475467;white-space:nowrap}
+  .tag.brand{background:var(--brand-soft);color:var(--brand)}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}
+  .tag.warn{background:var(--warn-bg);color:var(--warn)}
+  .tag.bad{background:var(--bad-bg);color:var(--bad)}
+  .kps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .kp{border:1px solid var(--line);border-radius:10px;padding:12px 13px;background:#fff;display:flex;flex-direction:column;gap:6px}
+  .kp .head{display:flex;align-items:center;gap:8px}
+  .kp .idx{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+  .kp .title{font-weight:700;font-size:14px}
+  .kp .stmt{font-size:13px}
+  .quote{margin:0;padding:7px 10px;border-left:3px solid #b6c8f0;background:#f8faff;color:#344054;font-size:12.5px;border-radius:0 6px 6px 0}
+  .bar{height:6px;border-radius:999px;background:#edf0f5;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--brand)}
+  .explain{margin-top:4px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;white-space:pre-wrap}
+  .q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+  .q .stem{font-size:14px;margin:6px 0 8px;font-weight:600}
+  .opt{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:5px 0;background:#fbfcfe;font-size:13px}
+  .opt:hover{border-color:var(--brand)}
+  .opt.sel{border-color:var(--brand);background:var(--brand-soft)}
+  .ansline{display:flex;gap:8px;margin-top:8px}
+  .ansline input{flex:1;min-width:0}
+  .ansline .btn{white-space:nowrap;flex:none}
+  .result{margin-top:9px;border-radius:8px;padding:9px 11px;font-size:13px}
+  .result.correct{background:var(--ok-bg);color:#14532d}
+  .result.partial{background:var(--warn-bg);color:#78350f}
+  .result.wrong{background:var(--bad-bg);color:#7f1d1d}
+  .result b{display:block;margin-bottom:2px}
+  .plan{list-style:none;margin:0;padding:0}
+  .plan li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+  .plan li:last-child{border-bottom:0}
+  .plan .no{width:22px;height:22px;border-radius:50%;background:#eef1f6;color:#475467;display:grid;place-items:center;font-size:12px;flex:none}
+  .plan .why{font-size:12px;color:var(--muted)}
+  .steps{margin:0;padding:0;list-style:none;font-size:12.5px}
+  .steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap;align-items:center}
+  .steps li:last-child{border-bottom:0}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  .empty{color:var(--muted);font-size:13px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px}
+  .toast{position:fixed;right:18px;bottom:18px;background:#111827;color:#fff;padding:9px 13px;border-radius:9px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1}
+  .mode-offline{background:rgba(251,191,36,.18);color:#fde68a}
+  .drop{display:flex;align-items:center;gap:10px;border:1.5px dashed #b6c8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#f8faff;cursor:pointer;flex-wrap:wrap}
+  .drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+  .drop .ico{font-size:18px}
+  .drop b{color:var(--brand)}
+  .drop .hint{margin-left:auto;font-size:12px;color:var(--muted)}
+  .filemeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#fbfcfe;font-size:12.5px}
+  .filemeta .note{color:var(--warn);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>多级学习智能体</h1>
+  <span class="sub">文件/资料 → 知识点 → 出题 → 批改 → 规划</span>
+  <span class="pill" id="status"><i class="dot" id="dot"></i><span id="statusText">连接中…</span></span>
+</header>
+
+<div class="wrap">
+  <aside class="side">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">资料库</h2>
+        <button class="btn sm" id="btnNew">＋ 新资料</button>
+      </div>
+      <div id="matList" style="margin-top:10px"><div class="empty">还没有资料</div></div>
+    </div>
+    <div class="card">
+      <h2>它在干什么</h2>
+      <div class="muted" style="line-height:1.9">
+        ⓪ 文档解析子智能体：PDF/Word/PPTX/Excel/图片 → 文字<br>
+        ① 拆解子智能体：把资料拆成带原文依据的知识点<br>
+        ② 出题子智能体：每个点出 1 挖空 + 1 定向题<br>
+        ③ 批改子智能体：判对错、找错因、给提示<br>
+        ④ 规划子智能体：按掌握度排学习顺序<br>
+        ⑤ 讲解子智能体：把单个点讲成大白话
+      </div>
+    </div>
+  </aside>
+
+  <main class="stack">
+    <section class="card" id="ingestCard">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">输入一份学习资料</h2>
+        <span class="muted">可插入文件，也可直接粘贴文字（≤ 20 万字）</span>
+      </div>
+      <label class="drop" id="drop">
+        <input type="file" id="file" hidden accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.tsv,.txt,.md,.html,.htm,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff">
+        <span class="ico">📎</span><span>插入文件：<b>选择文件</b> 或把文件拖到这里</span>
+        <span class="hint">PDF / Word / PPTX / Excel / 图片 / txt / md / csv / html</span>
+      </label>
+      <div id="fileMeta" class="filemeta" style="display:none"></div>
+      <input type="text" id="title" placeholder="给资料起个名字，例如：Python 基础：函数与返回值" maxlength="80">
+      <div style="height:8px"></div>
+      <textarea id="text" placeholder="把资料粘贴到这里，或点上面的「选择文件」插入 PDF / Word / PPTX / Excel / 图片……"></textarea>
+      <div class="row" style="margin-top:10px;justify-content:space-between">
+        <span class="muted" id="charCount">0 字</span>
+        <div class="row">
+          <button class="btn" id="btnSample">填入示例</button>
+          <button class="btn primary" id="btnGo">拆解知识点并出题</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="workspace" style="display:none">
+      <div class="card" style="margin-bottom:16px">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <h2 style="margin:0" id="matTitle">—</h2>
+            <div class="muted" id="matMeta"></div>
+          </div>
+          <div class="row">
+            <button class="btn sm" id="btnMoreQ">再出一组题</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="stack">
+          <section class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px">
+              <h2 style="margin:0">知识点 <span class="tag" id="kpCount">0</span></h2>
+              <span class="muted">每条都附原文依据，可点「讲讲」「练一练」</span>
+            </div>
+            <div class="kps" id="kpList"></div>
+          </section>
+
+          <section class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px">
+              <h2 style="margin:0">题目 <span class="tag" id="qCount">0</span></h2>
+              <div class="row">
+                <span class="muted" id="qFilter">全部知识点</span>
+                <button class="btn sm" id="btnClearFilter" style="display:none">看全部</button>
+              </div>
+            </div>
+            <div id="qList"><div class="empty">还没有题目</div></div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="card">
+            <h2>学习规划 <span class="muted" style="font-weight:400">按掌握度排序</span></h2>
+            <ol class="plan" id="planList"><li class="muted">加载中…</li></ol>
+          </section>
+          <section class="card">
+            <h2>运行追踪 <span class="muted" style="font-weight:400">子智能体每一步</span></h2>
+            <div id="runList"><div class="empty">暂无记录</div></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TYPE_LABEL = { cloze: "挖空", choice: "定向·选择", short: "定向·简答", judge: "定向·判断" };
+const VERDICT = { correct: ["答对了", "ok"], partial: ["对了一部分", "warn"], wrong: ["还不对", "bad"] };
+
+const SAMPLE = `在 Python 中，函数是组织好的、可以重复使用的一段代码。
+print 负责把内容显示到屏幕上，它不会改变变量的值。
+return 负责把计算结果交回给调用函数的地方，并立刻结束当前函数的执行。
+如果函数里没有执行 return 语句，这个函数会返回 None。
+变量是给数据起的名字，赋值语句用等号把右边的值存进左边的变量。
+列表是一种可以按顺序存放多个元素的数据结构，用方括号表示。
+字典用键值对保存数据，通过键可以快速找到对应的值。
+循环用于重复执行一段代码，for 循环适合遍历列表和字典。
+条件语句根据判断结果选择执行哪一段代码，if 后面跟判断条件。`;
+
+let current = null;      // 当前资料详情
+let filterKp = null;     // 题目筛选的知识点
+let picks = {};          // 每题当前选择
+let shownResults = {};   // 本地暂存的批改结果
+let pendingSource = null; // 由文件解析带回来的来源信息（插入文件后才有）
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || `请求失败（${res.status}）`);
+  return data;
+}
+
+async function health() {
+  try {
+    const h = await api("/api/health");
+    const on = h.llm.online && h.llm.mode !== "offline";
+    $("dot").classList.toggle("on", on);
+    $("statusText").textContent = on ? "模型在线" : "离线规则模式";
+    $("status").classList.toggle("mode-offline", !on);
+    $("status").title = on ? `模型：${h.llm.model}` : "当前没有可用模型，全部由离线规则兜底（结果仍可用）";
+  } catch { $("statusText").textContent = "服务不可用"; }
+}
+
+async function loadMaterials(selectId) {
+  const d = await api("/api/materials");
+  const list = d.materials || [];
+  $("matList").innerHTML = list.length ? list.map((m) => `
+    <button class="mat ${m.id === selectId ? "active" : ""}" data-id="${esc(m.id)}">
+      <b>${esc(m.title)}</b>
+      <span>${m.source ? esc(m.source.label) + " · " : ""}${m.kp_count} 个知识点 · ${m.question_count} 道题 · ${m.mode === "llm" ? "模型" : "离线"}</span>
+    </button>`).join("") : `<div class="empty">还没有资料</div>`;
+  document.querySelectorAll(".mat").forEach((b) => b.addEventListener("click", () => openMaterial(b.dataset.id)));
+  if (selectId) {
+    document.querySelectorAll(".mat").forEach((b) => b.classList.toggle("active", b.dataset.id === selectId));
+  }
+}
+
+async function openMaterial(id) {
+  current = await api(`/api/materials/${id}`);
+  filterKp = null; picks = {}; shownResults = {};
+  health();
+  $("workspace").style.display = "block";
+  renderAll();
+  await loadMaterials(id);
+  window.scrollTo({ top: 200, behavior: "smooth" });
+}
+
+function renderAll() {
+  if (!current) return;
+  const { material, knowledge_points: kps, questions, plan, runs } = current;
+  $("matTitle").textContent = material.title;
+  const src = material.source ? `来源：${material.source.label}「${material.source.filename}」（${material.source.summary}） · ` : "";
+  $("matMeta").textContent = `${src}共 ${kps.length} 个知识点 · ${questions.length} 道题 · 摘要：${material.summary || "—"}`;
+  $("kpCount").textContent = kps.length;
+  $("qCount").textContent = questions.length;
+  renderKps(kps);
+  renderQuestions(questions);
+  renderPlan(plan);
+  renderRuns(runs);
+}
+
+function renderKps(kps) {
+  $("kpList").innerHTML = kps.map((kp) => {
+    const m = kp.mastery || {};
+    const pct = m.mastery == null ? 0 : Math.round(m.mastery * 100);
+    const mtext = m.attempts ? `正确率 ${pct}%（做过 ${m.attempts} 次）` : "还没练过";
+    return `<div class="kp" data-kp="${esc(kp.id)}">
+      <div class="head"><span class="idx">${kp.idx + 1}</span><span class="title">${esc(kp.title)}</span>
+        <span class="tag">难度 ${kp.difficulty}</span></div>
+      <div class="stmt">${esc(kp.statement)}</div>
+      <blockquote class="quote">原文：${esc(kp.quote)}</blockquote>
+      <div class="muted">${mtext}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="row" style="margin-top:4px">
+        <button class="btn sm act-explain" data-kp="${esc(kp.id)}">讲讲这个点</button>
+        <button class="btn sm act-practice" data-kp="${esc(kp.id)}">练一练</button>
+      </div>
+      <div class="explain" id="ex-${esc(kp.id)}" style="display:none"></div>
+    </div>`;
+  }).join("");
+
+  document.querySelectorAll(".act-explain").forEach((b) => b.addEventListener("click", async () => {
+    const box = $(`ex-${b.dataset.kp}`);
+    if (box.style.display === "block") { box.style.display = "none"; return; }
+    box.style.display = "block"; box.textContent = "讲解子智能体正在想…";
+    try {
+      const r = await api(`/api/kps/${b.dataset.kp}/explain`, { method: "POST" });
+      box.textContent = r.explanation + (r.degraded ? "\n（离线模板讲解）" : "");
+    } catch (e) { box.textContent = "讲解失败：" + e.message; }
+  }));
+  document.querySelectorAll(".act-practice").forEach((b) => b.addEventListener("click", () => {
+    filterKp = b.dataset.kp;
+    renderQuestions(current.questions);
+    $("qList").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+
+function renderQuestions(questions) {
+  const kpMap = Object.fromEntries(current.knowledge_points.map((k) => [k.id, k]));
+  const list = filterKp ? questions.filter((q) => q.kp_id === filterKp) : questions;
+  const fname = filterKp && kpMap[filterKp] ? `只看「${kpMap[filterKp].title}」` : "全部知识点";
+  $("qFilter").textContent = fname;
+  $("btnClearFilter").style.display = filterKp ? "inline-block" : "none";
+  $("qList").innerHTML = list.length ? list.map((q) => {
+    const kp = kpMap[q.kp_id] || {};
+    const tagCls = q.type === "cloze" ? "brand" : "";
+    let body = "";
+    if (q.type === "choice") {
+      body = q.options.map((o, i) => `<button class="opt ${picks[q.id] === o ? "sel" : ""}" data-q="${esc(q.id)}" data-val="${esc(o)}">${String.fromCharCode(65 + i)}. ${esc(o)}</button>`).join("");
+    } else if (q.type === "judge") {
+      body = ["对", "错"].map((o) => `<button class="opt ${picks[q.id] === o ? "sel" : ""}" data-q="${esc(q.id)}" data-val="${o}">${o}</button>`).join("");
+    } else {
+      body = `<div class="ansline"><input type="text" class="qin" data-q="${esc(q.id)}" placeholder="${q.type === "cloze" ? "把空填上" : "用自己的话说说"}" value="${esc(picks[q.id] || "")}"><button class="btn primary sm act-submit" data-q="${esc(q.id)}">提交</button></div>`;
+    }
+    const last = q.answered ? `<span class="tag ${VERDICT[q.last_verdict] ? VERDICT[q.last_verdict][1] : ""}">上次：${VERDICT[q.last_verdict] ? VERDICT[q.last_verdict][0] : q.last_verdict}</span>` : "";
+    return `<div class="q" data-qcard="${esc(q.id)}">
+      <div class="row"><span class="tag ${tagCls}">${TYPE_LABEL[q.type] || q.type}</span>
+        <span class="tag">${esc(kp.title || "")}</span><span class="tag">难度 ${q.difficulty}</span>${last}</div>
+      <div class="stem">${esc(q.stem)}</div>
+      ${body}
+      ${q.type === "choice" || q.type === "judge" ? `<div class="row" style="margin-top:8px"><button class="btn primary sm act-submit" data-q="${esc(q.id)}">提交</button></div>` : ""}
+      <div class="result" id="res-${esc(q.id)}" style="display:none"></div>
+    </div>`;
+  }).join("") : `<div class="empty">这个知识点暂时没有题目</div>`;
+
+  document.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => {
+    picks[b.dataset.q] = b.dataset.val;
+    renderQuestions(current.questions);
+  }));
+  document.querySelectorAll(".qin").forEach((inp) => inp.addEventListener("input", () => { picks[inp.dataset.q] = inp.value; }));
+  document.querySelectorAll(".act-submit").forEach((b) => b.addEventListener("click", () => submitAnswer(b.dataset.q, b)));
+}
+
+async function submitAnswer(qid, btn) {
+  const answer = (picks[qid] || "").trim();
+  if (!answer) { toast("先写/选一个答案再提交"); return; }
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/questions/${qid}/answer`, { method: "POST", body: JSON.stringify({ answer }) });
+    const g = r.grade;
+    shownResults[qid] = g;
+    const box = $(`res-${qid}`);
+    box.className = "result " + g.verdict;
+    box.style.display = "block";
+    box.innerHTML = `<b>${VERDICT[g.verdict][0]}（得分 ${g.score}${g.error_type ? " · " + esc(g.error_type) : ""}）</b>${esc(g.feedback)}${g.next_hint ? `<div class="muted" style="margin-top:4px">下一步：${esc(g.next_hint)}</div>` : ""}`;
+    current = await api(`/api/materials/${current.material.id}`);
+    renderAll();
+    // 重新渲染后把刚才的结果显示回去
+    const box2 = $(`res-${qid}`);
+    if (box2) {
+      box2.className = "result " + g.verdict; box2.style.display = "block";
+      box2.innerHTML = `<b>${VERDICT[g.verdict][0]}（得分 ${g.score}${g.error_type ? " · " + esc(g.error_type) : ""}）</b>${esc(g.feedback)}${g.next_hint ? `<div class="muted" style="margin-top:4px">下一步：${esc(g.next_hint)}</div>` : ""}`;
+    }
+  } catch (e) { toast("提交失败：" + e.message); btn.disabled = false; }
+}
+
+function renderPlan(plan) {
+  $("planList").innerHTML = (plan || []).map((s) => `
+    <li><span class="no">${s.order}</span>
+      <div><div><b>${esc(s.title)}</b> ${s.mastery != null ? `<span class="tag">${Math.round(s.mastery * 100)}%</span>` : ""}</div>
+      <div class="why">${esc(s.priority)} → ${esc(s.action)}</div></div></li>`).join("") || `<li class="muted">暂无</li>`;
+}
+
+function renderRuns(runs) {
+  if (!runs || !runs.length) { $("runList").innerHTML = `<div class="empty">暂无记录</div>`; return; }
+  $("runList").innerHTML = runs.map((r) => `
+    <div style="margin-bottom:10px">
+      <div class="row"><span class="tag ${r.degraded ? "warn" : "ok"}">${r.kind} · ${r.mode}${r.degraded ? " · 有降级" : ""}</span>
+        <span class="muted">${new Date(r.created_at * 1000).toLocaleTimeString()}</span></div>
+      <ul class="steps">${r.steps.map((s) => `<li><span class="tag ${s.degraded ? "warn" : ""}">${esc(s.agent)}</span><span>${esc(s.action)}</span><span class="muted">${s.ms}ms${s.note ? " · " + esc(s.note) : ""}</span></li>`).join("")}</ul>
+    </div>`).join("");
+}
+
+$("btnSample").addEventListener("click", () => {
+  $("title").value = "Python 基础：函数与返回值";
+  $("text").value = SAMPLE; updateCount();
+});
+$("text").addEventListener("input", updateCount);
+function updateCount() { $("charCount").textContent = ($("text").value.length) + " 字"; }
+
+$("btnNew").addEventListener("click", () => {
+  current = null; filterKp = null;
+  $("workspace").style.display = "none";
+  $("title").value = ""; $("text").value = ""; updateCount();
+  $("fileMeta").style.display = "none"; $("fileMeta").innerHTML = ""; $("file").value = "";
+  pendingSource = null;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  loadMaterials();
+});
+
+async function parseUpload(file) {
+  const box = $("fileMeta");
+  const okExt = /\.(pdf|docx|pptx|xlsx|xlsm|csv|tsv|txt|md|html?|png|jpe?g|webp|bmp|tiff?)$/i.test(file.name);
+  if (!okExt) { toast("不支持这种文件：支持 PDF/Word/PPTX/Excel/图片/txt/md/csv/html"); return; }
+  box.style.display = "flex";
+  box.innerHTML = `<span class="tag brand">解析中…</span><span>${esc(file.name)}</span>`;
+  const fd = new FormData(); fd.append("file", file);
+  try {
+    const res = await fetch("/api/files/parse", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `解析失败（${res.status}）`);
+    $("text").value = data.text;
+    if (!$("title").value.trim()) $("title").value = data.filename.replace(/\.[^.]+$/, "").slice(0, 80);
+    pendingSource = { filename: data.filename, kind: data.kind, label: data.label, summary: data.summary,
+                      chars: data.chars, ocr_used: data.ocr_used, notes: data.notes, meta: data.meta };
+    updateCount();
+    const notes = (data.notes || []).map((n) => `<span class="note">提示：${esc(n)}</span>`).join("");
+    box.innerHTML = `<span class="tag ok">已解析</span><span class="tag brand">${esc(data.label)}</span>
+      <span>${esc(data.filename)}</span><span class="muted">${esc(data.summary)}</span>${notes}
+      <span class="muted">（文字已填入下方，可先改再拆解）</span>`;
+    toast(`已插入 ${data.label}：${data.chars} 字`);
+  } catch (e) {
+    box.innerHTML = `<span class="tag bad">解析失败</span><span>${esc(file.name)}</span><span class="note">${esc(e.message)}</span>`;
+    toast("解析失败：" + e.message);
+  }
+}
+
+$("file").addEventListener("change", () => { if ($("file").files[0]) parseUpload($("file").files[0]); $("file").value = ""; });
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) parseUpload(f); });
+
+$("btnGo").addEventListener("click", async () => {
+  const text = $("text").value.trim();
+  if (!text) { toast("先粘贴资料内容"); return; }
+  const btn = $("btnGo"); btn.disabled = true; btn.textContent = "拆解中…";
+  try {
+    const r = await api("/api/materials", { method: "POST", body: JSON.stringify({ title: $("title").value.trim(), text, source: pendingSource }) });
+    pendingSource = null;
+    await openMaterial(r.material.id);
+    await health();
+    toast(`完成：${r.knowledge_points.length} 个知识点、${r.questions.length} 道题`);
+  } catch (e) { toast("失败：" + e.message); }
+  btn.disabled = false; btn.textContent = "拆解知识点并出题";
+});
+
+$("btnMoreQ").addEventListener("click", async () => {
+  if (!current) return;
+  const btn = $("btnMoreQ"); btn.disabled = true;
+  try {
+    const r = await api(`/api/materials/${current.material.id}/questions`, { method: "POST" });
+    await openMaterial(current.material.id);
+    toast(`又出了 ${r.added} 道题`);
+  } catch (e) { toast("出题失败：" + e.message); }
+  btn.disabled = false;
+});
+
+$("btnClearFilter").addEventListener("click", () => { filterKp = null; renderQuestions(current.questions); });
+
+(async function init() {
+  await health();
+  await loadMaterials();
+  setInterval(health, 15000);
+})();
+</script>
+</body>
+</html>

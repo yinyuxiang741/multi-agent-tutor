@@ -1,0 +1,153 @@
+{
+  "version": "v1.1",
+  "generated_at": "2026-12-19T11:26:37",
+  "n": 60,
+  "levels": 3,
+  "scale": [
+    "wrong",
+    "partial",
+    "correct"
+  ],
+  "dimensions": [
+    "verdict"
+  ],
+  "primary": "grader_vs_gold",
+  "kappa": {
+    "grader_vs_gold": 1.0,
+    "second_vs_gold": 0.8275862068965517,
+    "grader_vs_second": 0.8275862068965517
+  },
+  "ac1": {
+    "grader_vs_gold": 1.0,
+    "second_vs_gold": 0.8065491183879093,
+    "grader_vs_second": 0.8065491183879093
+  },
+  "agreement": {
+    "grader_vs_gold": 1.0,
+    "second_vs_gold": 0.8666666666666667,
+    "grader_vs_second": 0.8666666666666667
+  },
+  "mean": 1.0,
+  "worst_dim": "verdict",
+  "worst_kappa": 1.0,
+  "gate": "✅ 可上线门禁（≥0.75）",
+  "pass": true,
+  "ceiling": {
+    "n": 60,
+    "full_marks": 27,
+    "full_ratio": 0.45,
+    "non_full_ids": [
+      "G-004",
+      "G-006",
+      "G-008",
+      "G-013",
+      "G-014",
+      "G-015",
+      "G-016",
+      "G-018",
+      "G-022",
+      "G-023",
+      "G-026",
+      "G-027",
+      "G-032",
+      "G-033",
+      "G-034",
+      "G-035",
+      "G-036",
+      "G-039",
+      "G-040",
+      "G-041",
+      "G-042",
+      "G-045",
+      "G-046",
+      "G-047",
+      "G-048",
+      "G-049",
+      "G-050",
+      "G-051",
+      "G-053",
+      "G-054",
+      "G-058",
+      "G-059",
+      "G-060"
+    ],
+    "high_ceiling_warning": false
+  },
+  "by_type": {
+    "cloze": {
+      "n": 10,
+      "agreement": 1.0,
+      "mismatch_ids": []
+    },
+    "choice": {
+      "n": 12,
+      "agreement": 1.0,
+      "mismatch_ids": []
+    },
+    "judge": {
+      "n": 11,
+      "agreement": 1.0,
+      "mismatch_ids": []
+    },
+    "short": {
+      "n": 27,
+      "agreement": 1.0,
+      "mismatch_ids": []
+    }
+  },
+  "error_type_accuracy": 0.8484848484848485,
+  "disagreements": [],
+  "holdout": {
+    "version": "v1.0",
+    "n": 15,
+    "kappa": 0.8611111111111112,
+    "ac1": 0.8042414355628059,
+    "agreement": 0.8666666666666667,
+    "pass": true,
+    "disagreements": [
+      {
+        "sample": "H-11",
+        "type": "short",
+        "gold": 2,
+        "judge": 1,
+        "delta": -1,
+        "student_answer": "食物链一般从绿色植物开始，绿色植物通过光合作用把光能变成化学能。",
+        "why": "同义改写（起点→从…开始、转化为→变成），两个要点都在"
+      },
+      {
+        "sample": "H-13",
+        "type": "short",
+        "gold": 0,
+        "judge": 1,
+        "delta": 1,
+        "student_answer": "食物链的起点通常是老虎。",
+        "why": "把起点说成老虎，与原文矛盾"
+      }
+    ],
+    "by_type": {
+      "cloze": {
+        "n": 4,
+        "agreement": 1.0,
+        "mismatch_ids": []
+      },
+      "choice": {
+        "n": 3,
+        "agreement": 1.0,
+        "mismatch_ids": []
+      },
+      "judge": {
+        "n": 3,
+        "agreement": 1.0,
+        "mismatch_ids": []
+      },
+      "short": {
+        "n": 5,
+        "agreement": 0.6,
+        "mismatch_ids": [
+          "H-11",
+          "H-13"
+        ]
+      }
+    }
+  }
+}

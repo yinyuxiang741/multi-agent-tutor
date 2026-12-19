@@ -1,0 +1,134 @@
+# 多级学习智能体（multi-agent-tutor）
+
+输入一份学习资料（可直接插入 PDF / Word / PPTX / Excel / 图片，也可粘贴文字）→ 自动拆知识点 → 按知识点出「挖空题 + 定向题」→ 学生作答 → 批改 + 错因 + 提示 → 按掌握度排学习计划。
+由 **1 个总控（L1）+ 6 个子智能体（L2）** 组成，每个子智能体只干一件事。
+
+## 一、多级结构
+
+```
+L1 总控  app/orchestrator.py（MultiLevelAgent）
+   │   拆任务、串流程、记运行账本、决定降级
+   ├── ⓪ 文档解析子智能体   app/agents/loader_agent.py     文件 → 纯文字（PDF/Word/PPTX/Excel/图片OCR/文本）
+   ├── ① 资料拆解子智能体   app/agents/material_agent.py   资料 → 知识点（带逐字原文引句）
+   ├── ② 出题子智能体       app/agents/question_agent.py   知识点 → 1 挖空 + 1 定向（简答/选择/判断轮换）
+   ├── ③ 批改子智能体       app/agents/grader_agent.py     作答 → 对错 / 错因 / 反馈 / 下一步
+   ├── ④ 规划子智能体       app/agents/planner_agent.py    掌握度 → 先学什么后学什么
+   └── ⑤ 讲解子智能体       app/agents/tutor_agent.py      单个知识点 → 大白话讲解
+L3 工具与契约  contracts.py（校验/错误码）· offline_nlp.py（离线规则）· docparse.py（多格式解析/OCR）· llm.py（模型）· store.py（SQLite）
+```
+
+**硬约束（不靠自觉，靠代码）**
+- 知识点引文必须逐字出现在原文（`quote_in_source`），模型编造依据会被拒收并降级；
+- 挖空题必须有 `____`，答案必须能在该知识点原文里找到；选择题答案必须在选项里；
+- 客观题（挖空/选择/判断）对错只认规则，模型只能改反馈措辞；
+- 模型不可用 / 超时 / 返回不是 JSON → 自动降级到离线规则，运行记录里 `degraded=true` 并写明原因，不静默；
+- 文件解析失败（类型不支持 / 空文件 / 加密 PDF / 抽不出文字）→ 带错误码直接报错，不会把空资料送进拆解。
+
+### ⓪ 文档解析子智能体能读什么
+
+| 类型 | 解析方式 | 说明 |
+|---|---|---|
+| PDF（.pdf） | pypdf 抽文本；文本很少的页把页内图片交给 OCR | 加密 PDF 需先解除密码；扫描版 PDF 会标注「OCR n 页」 |
+| Word（.docx） | python-docx 读段落 + 表格（`单元格 \| 单元格`）；内嵌图片 OCR | 老式 `.doc` 不支持，请另存为 `.docx` |
+| PPTX（.pptx） | python-pptx 逐页读文本框 / 表格 / 备注；无文字的页 OCR 图片 | 输出带「【第 n 页】」标记 |
+| Excel（.xlsx/.xlsm） | openpyxl 逐工作表逐行读；表内图片 OCR | 输出带「【工作表：名称】」，每行 `列 \| 列` |
+| 图片（png/jpg/webp/bmp/tif） | rapidocr_onnxruntime 本地 OCR | 离线模型，1–2 秒/张；识别结果可在文本框里改 |
+| CSV/TSV、TXT、Markdown、HTML | 自动编码识别 + 分隔符嗅探 / 去标签 | HTML 会丢掉 script/style |
+
+- 单文件上限 **25MB**，抽出的文字仍受 20 万字上限约束；
+- 文档内嵌图片最多 OCR **8 张**（正文很短时更宽松，正文长时只挑 3 张），超出的会提示「未识别」；
+- 工作台里插入文件后**先把文字填进文本框**，你可以改错字再点「拆解知识点并出题」，资料会记住来源（类型/文件名/解析摘要）。
+
+## 二、怎么跑
+
+```bash
+# 1) 离线跑通全流程（不联网，规则兜底）
+python run_cli.py demo
+
+# 2) 有模型时自动用模型（默认连本机 11435 桥接，可改环境变量）
+MULTIAGENT_LLM_MODE=auto python run_cli.py demo
+
+# 3) 直接吃一个文件：解析 → 拆知识点 → 出题（PDF/Word/PPTX/Excel/图片/文本都行）
+python run_cli.py file 讲义.pdf
+python run_cli.py file 课件.pptx --no-questions
+
+# 4) 启动网页工作台
+python run_cli.py serve --port 8765
+# 打开 http://127.0.0.1:8765 → 在输入区「插入文件」选择或拖入文件
+```
+
+环境变量：`MULTIAGENT_LLM_MODE=auto|http|offline`、`MULTIAGENT_LLM_URL`（默认 `http://127.0.0.1:11435/v1/chat/completions`）、`MULTIAGENT_LLM_MODEL`（默认 `auto`）、`MULTIAGENT_LLM_KEY`、`MULTIAGENT_LLM_TIMEOUT`（默认 25 秒）。
+
+## 三、接口（工作台就用这些）
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/api/health` | 服务与模型在线状态 |
+| GET | `/api/materials` | 资料列表 |
+| POST | `/api/materials` | `{title, text, auto_questions, source?}` → 拆解 + 出题（`source` 为插入文件时的来源信息，可省略） |
+| POST | `/api/files/parse` | multipart `file` → 只解析不写库，返回 `{label, text, summary, notes, meta}` 供前端预览/修改 |
+| POST | `/api/materials/upload` | multipart `file` + `title?` + `auto_questions?` → 一步完成 解析 + 拆解 + 出题 |
+| GET | `/api/materials/{id}` | 资料详情（知识点+掌握度+题目+计划+最近运行） |
+| POST | `/api/materials/{id}/questions` | 再出一组题（未做过的旧题会替换，做过的保留） |
+| GET | `/api/materials/{id}/plan` | 学习计划 |
+| POST | `/api/questions/{id}/answer` | `{answer}` → 批改 + 掌握度 + 下一步 |
+| POST | `/api/kps/{id}/explain` | 讲解单个知识点 |
+| GET | `/api/runs`、`/api/runs/{id}` | 运行追踪（每个子智能体的步骤、耗时、是否降级） |
+
+## 四、测试
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+54 项：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）。
+
+## 五、目录
+
+```
+multi-agent-tutor/
+├── run_cli.py              命令行入口（demo / file / serve）
+├── app/
+│   ├── contracts.py        校验与错误码
+│   ├── offline_nlp.py      离线规则：抽取 / 出题 / 批改 / 规划 / 讲解
+│   ├── docparse.py         多格式解析：PDF/Word/PPTX/Excel/CSV/HTML/文本 + OCR（PARSERS 注册表）
+│   ├── llm.py              模型客户端（OpenAI 兼容，失败熔断）
+│   ├── store.py            SQLite 存储（资料表带 source 来源字段）
+│   ├── orchestrator.py     L1 总控
+│   ├── server.py           FastAPI
+│   ├── agents/             6 个子智能体（loader / material / question / grader / planner / tutor；AGENTS 注册表）
+│   └── static/index.html   单页工作台
+├── tests/                  test_pipeline.py + test_docparse.py + test_evals.py + test_registry.py（54 项）
+├── evals/                  审计探针 + 批改 Golden Set + 留出集 + 校准脚本
+├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
+├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
+└── data/                   运行数据库（自动生成，不入库）
+```
+
+### 扩展方式（单点注册）
+
+- **新增文件格式**：写一个 `_parse_xxx(data, suffix) -> {"text", "meta", "notes", "ocr_used"}`，再调一次
+  `docparse.register_parser("xxx", [".xxx"], "标签", _parse_xxx, summarizer=...)`；`SUPPORTED / PARSERS / SUMMARIZERS`
+  三张表自动更新，`parse_file` 不用改（见 `tests/test_registry.py`）。
+- **新增子智能体**：在 `app/agents/` 新建 `xxx_agent.py` 并实现 `run(...)`，在 `app/agents/__init__.py`
+  的 `_BUILTIN` 加一行（或调 `register_agent("xxx", module)`）；总控通过 `get_agent("xxx")` 取用。
+  若要暴露成新的对外动作，再在 `orchestrator.py` 加一个方法即可。
+
+## 六、已知边界
+
+- 离线模式是规则兜底（按定义句抽知识点、按关键词覆盖率批改简答），**不是大模型水平**；有模型时自动走模型，失败才降级并标注。
+- 默认连的 11435 桥接需要 WorkBuddy 客户端已登录；未登录时工作台右上角显示「离线规则模式」，功能仍可用。
+- 单用户单机 SQLite，没有登录鉴权；要上线需另加。
+- 解析依赖：`pypdf`、`python-docx`、`python-pptx`、`openpyxl`、`Pillow`、`rapidocr-onnxruntime`、`python-multipart`（见 `requirements.txt`）；缺 OCR 库时文本类文件照常可用，图片/扫描件会明确报 `OCR_UNAVAILABLE`。
+- `.doc`、`.xls`、`.ppt` 老格式不支持，请先另存为新格式；扫描版 PDF 若页面里没有可抽取的图片也无法 OCR。
+- 离线简答批改是词面匹配：同义改写（如「起点→从…开始」）和主语替换（「绿色植物→老虎」）仍会误判（留出集 15 条中 2 条），见下节。
+
+## 七、评估与信度（evals/）
+
+- **固定尺子** `evals/audit_probe.py`：pingfen-yyx 模式 B 六维框架质量探针（架构对齐 0.20 / 评价可解释 0.25 / 运行稳定 0.15 / 可扩展 0.15 / 可审计 0.10 / 信度自证 0.15）。`python evals/audit_probe.py` 输出评分卡 + 自洽门控 + 加权总分。
+  - 2026-12-19 首次审计 **7.25/10**（FAIL，信度自证 0 档）→ D6 完成后 **8.75/10**（WARN）→ D4 注册表 + D5 git/CI 后 **10.00/10**（PASS，六维全 2 档）。注：这是探针判结构性特征的**自评**，不是第三方评测；CI 已写 `.github/workflows/ci.yml`，但仓库尚无远端，尚未在 GitHub 上实际跑过。
+- **批改 Golden Set** `evals/grading_golden_set.json`：60 条（四类题型；48 条基础 + 12 条难例：否定反转 / 同义改写 / 关键词堆砌 / 模糊选择），金标口径见 `evals/grading_rubric.md`。
+- **留出集** `evals/grading_holdout.json`：15 条，批改器改完后一次性写就、只跑一次，不参与调参。
+- **校准** `python evals/calibrate_grading.py`：规则批改器 vs 金标 加权 κ / Gwet AC1 / 一致率 / 天花板 / 门禁（N≥30 且 κ≥0.75），写 `evals/grading_calibration.json`。
+  - 当前结果：N=60，κ=**1.0000**（AC1 1.0000，一致率 100%）；留出集 N=15，κ=**0.8611**（一致率 86.7%，2 处分歧：同义改写「起点→从…开始」、主语替换「绿色植物→老虎」未识别）。
+  - 信度级别：**L2 校准级可信（非真人级可信）**——金标与第二评分器均为 AI 标注/规则，未做真人双评。
+- 批改规则同步改进（`app/offline_nlp.py`）：选择题接受「选A / 答案是 A / 全角Ａ / 我选 A 选项」；判断题接受「这句话是错的」；挖空按英文词边界匹配（防 def 命中 define）、识别「不是 print」这类否定；简答改为「分句二元组覆盖 + 否定极性检查 + 同义归一」，按要点命中数判对 / 部分对 / 错。

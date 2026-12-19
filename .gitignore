@@ -1,0 +1,16 @@
+# 运行数据（数据库 / 日志 / 演示库）
+data/*.db
+data/*.db-*
+data/*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
