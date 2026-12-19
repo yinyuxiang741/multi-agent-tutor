@@ -81,7 +81,7 @@ python run_cli.py serve --port 8765
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-**159 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）。
+**186 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）+ `test_taskflow.py` 27 项（审核层三类判定 / 状态迁移守卫 / 返工上限 / 审批指纹 / 接管与停止 / 审核—返工—再审核闭环 / 权限声明 / HTTP 往返）。
 
 新增解析能力后，建议同时跑审计探针与校准门禁：`python evals/audit_probe.py`、`python evals/calibrate_grading.py`。
 
@@ -100,9 +100,11 @@ multi-agent-tutor/
 │   ├── server.py           FastAPI
 │   ├── sandbox.py          受限子进程沙箱（Job Object / rlimit + 行为审计钩子 + 留痕）
 │   ├── sandbox_worker.py   沙箱内唯一允许执行的作业脚本（解析 / 隔离探针）
-│   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表）
-│   └── static/index.html   单页工作台（九个视图）
-├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox（159 项）
+│   ├── auditor.py          L2.5 审核层（纯规则质检：引文逐字 / 答案 / 格式 / 内部标记）
+│   ├── taskflow.py         L1 治理层：任务状态机 + 审批闸门 + 审核—返工闭环
+│   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表 + PERMISSIONS 权限声明）
+│   └── static/index.html   单页工作台（十个视图）
+├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow（186 项）
 ├── evals/                  审计探针 + 批改 Golden Set + 留出集 + 校准脚本
 ├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
@@ -185,7 +187,7 @@ multi-agent-tutor/
 - CLI：`python run_cli.py evolve status | cycle | rollback --version N`（可加 `--json`、`--dir`）。
 - 批改子智能体（`app/agents/grader_agent.py`）每次批改读当前生效策略；没跑过迭代时就是默认规则，与旧版行为一致。
 - 工作台左侧「自我迭代」卡片显示当前版本、奖励记录数、待处理教训数；「跑一轮」触发反思 + 迭代；批改结果下方有「有用 / 这题判错了」反馈按钮。
-- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），全量 100 项。
+- 测试：`tests/test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等），落地当时全量 100 项（现为 186 项，见第四节）。
 
 
 ## 九、统一平台（院长层 `app/dean.py`）
@@ -207,7 +209,7 @@ multi-agent-tutor/
 - **技能文件**：读写目录 `~/.workbuddy/skills`（`MULTIAGENT_SKILLS_DIR` 可覆盖）；生成的 SKILL.md 沿用 `jiaocai-yyx` 的 12 节模板，description 不带触发词、写明仅显式 `@skill` 加载；同名已存在返回 409 `SKILL_EXISTS`，需 `overwrite=true`；知识点 <3 返回 400 `TOO_THIN`。
 - **学科助手四模式**：讲概念（匹配知识点 / 技能知识地图 → 一句话 + 原文依据 + 容易错 + 轮到你）；带做题（按主题抽题，只返回公开字段，不含答案）；查漏洞（按掌握度排出最该补的 3~5 个点）；考前串（技能的知识地图 + 断点 + 失分点）。
 - **路径与健壮**：技能名只允许 `[A-Za-z0-9_\-\u4e00-\u9fff]{1,64}`，防目录穿越。
-- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），全量 113 项。
+- 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），落地当时全量 113 项（现为 186 项，见第四节）。
 
 
 ## 十、融合：把两套系统炼成一套（`app/fusion.py` + 11 个子智能体）
@@ -238,8 +240,8 @@ multi-agent-tutor/
 
 - 子智能体 11 个（`app/agents/__init__.py` 注册表）：loader / material / question / grader / planner / tutor（原班）+ review / study / task / note / today（并入）。
 - 批改子智能体每次作答都会多做一步「错题记账」：答错 → 进错题本并当天到期；答对 → 复习阶段 +1，连对 3 次标掌握（`orchestrator.submit_answer` 调 `review_agent.note_answer`）。
-- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes` / `kp_chat` / `sandbox_jobs`。
-- 页面九个视图（同一页左侧导航切换，支持 `#today` `#study` `#kps` `#review` `#tasks` `#assistant` `#skills` `#team` `#evo` 深链）：今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
+- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes` / `kp_chat` / `sandbox_jobs` / `taskflow_tasks` / `taskflow_events` / `approvals`。
+- 页面十个视图（同一页左侧导航切换，支持 `#today` `#study` `#kps` `#review` `#tasks` `#assistant` `#skills` `#team` `#flow` `#evo` 深链）：今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 任务与审核 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
 
 ### 接口一览（融合层）
 
@@ -254,7 +256,7 @@ multi-agent-tutor/
 
 ### 测试与验证
 
-- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；`tests/test_sandbox.py` 21 项（隔离三测、子进程解析、凭据隔离、清理重建、作业留痕与 HTTP）；全量 **159 项通过**；审计探针 10.00 PASS（架构探针已跟进沙箱层，按 6 个原始子智能体统计，属内部自评，不能对照课程评分表）。
+- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；`tests/test_sandbox.py` 21 项（隔离三测、子进程解析、凭据隔离、清理重建、作业留痕与 HTTP）；`tests/test_taskflow.py` 27 项（审核层三类判定、状态迁移守卫、返工上限、审批指纹、人工接管、审核—返工—再审核闭环、权限声明、HTTP）；全量 **186 项通过**；审计探针 10.00 PASS（架构探针已跟进沙箱层，按 6 个原始子智能体统计，属内部自评，不能对照课程评分表）。
 - 用 Edge（playwright-core 无头）在 8765 上实测：展开卡片 → Enter 发问 → 轮数变 1 → 「⤢ 放大」进全屏层（卡宽 1040px、无横向溢出、背景锁滚）→ 放大态继续发问 → 「⤡ 恢复」回到列表第 1 位且按钮复原 → 刷新后 4 条消息仍在（2 轮）→ 全部展开/收起 → Esc 关放大 → 切视图不残留放大层；JS 报错 0。
 
 ## 十一、安全隔离：Sandbox（`app/sandbox.py` + `app/sandbox_worker.py`）
@@ -296,4 +298,48 @@ multi-agent-tutor/
 - Edge 无头实测「专家团」页安全隔离卡：6 条隔离手段标签、2 条最近作业、点「清理重建」出现提示且状态自动刷新，JS 报错 0。
 
 **边界（如实写）**：这是受限子进程 + 系统限额 + 行为审计钩子，**不是容器/VM**；不提供系统调用级隔离，也不限制同一台机器上其它进程。若要更强隔离，下一步应把 `sandbox_worker.py` 放进无网络、只读根文件系统的容器里，接口和作业协议不用改。
+
+## 十二、审核层 + 任务状态机（`app/auditor.py` + `app/taskflow.py`）
+
+对应课程要求里的「多级架构与管理机制」「SOP 与异常处置」「测试：审核—返工—再审核、主动停止或人工接管」。
+
+### 分层：执行 ≠ 批准
+
+- **L2 执行层**：11 个注册子智能体（`AGENTS`），每个只干一件事；新增 `PERMISSIONS` 逐条声明能读什么表、能写什么表、能否联网 / 起子进程 / 调模型，未知名字一律默认全拒。只有 `loader` 允许 `subprocess=True`（且只能在受限沙箱里），`grader` 明确 `llm=False`。`/api/fused/agents` 每项现在都带 `permissions`。
+- **L2.5 审核层**（`auditor.py`）：独立于执行注册表的一层，只读产物、不写库、不调模型、不起进程。8 个检查项分硬/软两类：引文逐字（`quote_in_source`）、题目结构（`validate_question`）、内部标记、产物存在为**硬违规** → `fail`；解析/提示缺失、摘要长度、来源声明为**软问题** → `rework`；全过 → `pass`。返回 `checks` / `issues`（含 code、level、message、fix）/ 统计，判定可被逐条复算。
+- **L1 治理层**（`taskflow.py`）：消费审核结论，管状态、事件、审批闸门。
+
+### 状态机与守卫
+
+| 状态 | 含义 | 允许的动作 |
+|---|---|---|
+| received | 受理 | `plan` / `takeover` / `abort` / `cancel` |
+| planning | 规划（写出步骤清单） | `execute` / `takeover` / `abort` / `cancel` |
+| executing | 执行 | `submit` / `fail` / `timeout` / `takeover` / `abort` / `cancel` |
+| reviewing | 审核 | `pass` / `rework` / `reject` / `takeover` / `abort` / `cancel` |
+| delivered | 交付，等学生批准 | `close` / `takeover` / `cancel` |
+| exception | 异常（超时/失败/接管） | `retry` / `close`（放弃）/ `takeover` / `cancel` |
+| closed / cancelled | 终态 | 无动作；cancelled 可删除 |
+
+守卫全部代码算，不靠模型回忆：进审核需 `evidence.items > 0`；放行需审核结论 `verdict=pass`；返工/重试 ≤ `MAX_RETRY=2`，用尽后 `RETRY_EXHAUSTED`（409）并转人工；关闭需 `approvals` 有批准记录且 `content_hash` 一致，否则 `APPROVAL_REQUIRED`（403）/ `CONTENT_CHANGED_REAPPROVE`（409）；删除只收 `cancelled`，其它 `DELETE_ONLY_CANCELLED`（409）。`submit` 与 `pass` 不允许客户端伪造证据或审核结论（`SERVER_SIDE_ONLY` 400），只能由 `/run` 内部完成。
+
+**审批是动作闸门**：`/approve` 写一条 `approvals`（任务号、内容指纹、决定、学生、时间）+ 一条同状态事件；内容被 `PUT /output` 改过则指纹变化，原批准失效，须重新批准。学生否决会转 `takeover`（人工接管），`abort` 为主动停止，两者都标 `human_takeover=1`。
+
+### 真实业务闭环（不是空状态机）
+
+`POST /api/taskflow/tasks/{id}/run`：`plan → execute → submit → 审核 → (rework → execute → submit → 审核) → pass`。执行阶段真的调 `offline_nlp.extract_kps` 拆知识点 + `make_questions` 出题（**旁路，不写资料库**），审核阶段用 `auditor.review` 逐字核对每道题的 `quote` 是否在原文；返工不是重跑碰运气，而是按 `issues` 点名的项补解析、重置越界引文、如实标 `origin`。每次动作都写 `taskflow_events`（from/to/action/actor/note/detail 摘要）。
+
+### 接口一览
+
+`GET /api/taskflow/overview` · `POST /api/taskflow/tasks` · `GET /api/taskflow/tasks/{id}` · `GET /api/taskflow/tasks/{id}/events` · `POST /api/taskflow/tasks/{id}/run` · `POST /api/taskflow/tasks/{id}/act` · `POST /api/taskflow/tasks/{id}/approve` · `PUT /api/taskflow/tasks/{id}/output` · `DELETE /api/taskflow/tasks/{id}` · `GET /api/taskflow/auditor`
+
+前端第十个视图「任务与审核」（`#flow`）：新建（仅受理 / 受理并跑闭环）、状态机规则、任务卡（状态 / 返工次数 / 指纹 / 交付摘要 / 跑闭环 / 批准 / 关闭 / 人工接管 / 取消 / 删除 / 看事件）、事件时间线。
+
+### 测试与验收
+
+- `tests/test_taskflow.py` 27 项：审核层三类判定（伪造引文 `fail`、缺解析 `rework`、干净产物 `pass`）、非法迁移 409、无证据送审 `NO_EXECUTION_EVIDENCE`、无结论放行 `REVIEW_NOT_PASSED`、返工上限后接管、批准前关闭 403、改内容后 409、只能删已取消、超时重试上限、主动停止、**审核—返工—再审核**（第一次给软问题、第二次通过，事件里 2 次 `submit` + 1 次 `rework`）、硬违规转人工、权限声明、HTTP 往返与页面含第十视图。全量 **186 项通过**，审计探针 10.00 PASS。
+- Edge 无头真实点击：填资料 → 「受理并跑闭环」→ 审核 `pass`、5 个知识点 / 10 道题、事件链 `create→plan→execute→submit→pass` → 批准 → 关闭 → 关闭态点「人工接管」如实弹 409 → 「看事件」展开时间线 → 刷新后数据仍在；除预期 409 的 console 记录外 JS 报错 0。验收数据已清理。
+
+**边界（如实写）**：审核层是纯规则质检，不是第二位「模型判卷人」；状态机是**旁路接入**，没有替换 `/api/fused/tasks` 的待办清单，也没有把每一次学生答题都塞进状态机——它管的是「资料→出题→审核→交付」这类需要批准的任务。
+
 

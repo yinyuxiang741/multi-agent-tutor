@@ -307,6 +307,7 @@
       <button class="nav-item" data-view="assistant"><i class="ico">💬</i><span class="lbl">学科助手</span></button>
       <button class="nav-item" data-view="skills"><i class="ico">🧩</i><span class="lbl">学科技能</span></button>
       <button class="nav-item" data-view="team"><i class="ico">🧑‍🏫</i><span class="lbl">专家团</span></button>
+      <button class="nav-item" data-view="flow"><i class="ico">🛡️</i><span class="lbl">任务与审核</span></button>
       <button class="nav-item" data-view="evo"><i class="ico">🔁</i><span class="lbl">自我迭代</span></button>
     </nav>
     <div class="side-foot">
@@ -647,6 +648,49 @@
         </section>
       </section>
 
+      <!-- ============================ 任务与审核 ============================ -->
+      <section class="view" id="view-flow">
+        <div class="page-head">
+          <div class="kicker">GOVERNANCE</div>
+          <h1 class="page-title">任务与审核</h1>
+          <p class="page-sub">受理 → 规划 → 执行 → 审核 →（返工最多 2 次）→ 交付 → 关闭；学生批准是闸门，每一步都留事件。</p>
+        </div>
+        <div class="stack">
+          <section class="card">
+            <div class="row between">
+              <h3 style="margin:0">新建任务</h3>
+              <span class="tag brand">唯一审批人：学生本人</span>
+            </div>
+            <div class="row" style="gap:8px;margin-top:8px">
+              <input type="text" id="flowTitle" placeholder="任务标题，例如：第三章 函数" style="flex:1;min-width:180px">
+              <button class="btn primary" id="btnFlowCreate">仅受理</button>
+              <button class="btn" id="btnFlowRun">受理并跑闭环</button>
+            </div>
+            <textarea id="flowText" placeholder="粘贴一段学习资料，执行阶段会真的拆知识点、出题，审核阶段逐字核对引文" style="min-height:90px;margin-top:8px"></textarea>
+            <div class="muted" id="flowState" style="margin-top:8px;line-height:1.9">加载中…</div>
+          </section>
+          <section class="card">
+            <h3>状态机规则</h3>
+            <div class="rules" id="flowRules"></div>
+            <div class="muted" id="flowPolicy" style="margin-top:8px;line-height:1.9"></div>
+          </section>
+          <section class="card">
+            <div class="row between">
+              <h3 style="margin:0">任务 <span class="tag" id="flowCount">0</span></h3>
+              <button class="btn sm" id="btnFlowRefresh">刷新</button>
+            </div>
+            <div id="flowTasks" style="margin-top:10px"></div>
+          </section>
+          <section class="card">
+            <div class="row between">
+              <h3 style="margin:0">事件时间线</h3>
+              <button class="btn sm" id="btnFlowAllEvents">看全部</button>
+            </div>
+            <div id="flowEvents" style="margin-top:8px"></div>
+          </section>
+        </div>
+      </section>
+
       <!-- ============================ 自我迭代 ============================ -->
       <section class="view" id="view-evo">
         <div class="page-head">
@@ -737,7 +781,7 @@ async function health() {
   } catch { $("statusText").textContent = "服务不可用"; }
 }
 
-const VIEWS = ["today", "study", "kps", "review", "tasks", "assistant", "skills", "team", "evo"];
+const VIEWS = ["today", "study", "kps", "review", "tasks", "assistant", "skills", "team", "flow", "evo"];
 function showView(name) {
   if (!VIEWS.includes(name)) name = "today";
   if (name !== "kps" && KP.zoom) kpZoomClose();   // 离开知识点页时别把放大层留在屏幕上
@@ -750,6 +794,7 @@ function showView(name) {
   if (name === "tasks") loadTasks();
   if (name === "skills" || name === "assistant") loadSkills();
   if (name === "team") { loadTeam(); loadFusedAgents(); loadSandbox(); }
+  if (name === "flow") loadFlow();
   if (name === "evo") loadEvo();
 }
 document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -1756,6 +1801,87 @@ $("btnSbxReset").addEventListener("click", async () => {
     toast(r.rebuilt ? "沙箱已清理并重建" : "沙箱已清理");
     loadSandbox();
   } catch (e) { toast("清理失败：" + e.message); }
+});
+
+// ---------------- 任务与审核（状态机 + 审批闸门） ----------------
+const FLOW_ACTS = [["run", "跑闭环"], ["approve", "批准"], ["close", "关闭"],
+                   ["takeover", "人工接管"], ["cancel", "取消"], ["delete", "删除"], ["events", "看事件"]];
+const FLOW_OK = {run: "闭环跑完", approve: "已批准", close: "已关闭",
+                 takeover: "已转人工接管", cancel: "已取消", delete: "已删除"};
+function flowStatusTag(s) {
+  const cls = (s === "delivered" || s === "closed") ? "ok"
+            : (s === "exception" || s === "cancelled") ? "warn" : "brand";
+  return `<span class="tag ${cls}">${esc(s)}</span>`;
+}
+function flowEventsHtml(events) {
+  return (events || []).length ? events.map((e) => `<div class="muted" style="padding:5px 0;border-bottom:1px dashed var(--line-soft)">
+    ${esc(e.from_status || "—")} → ${esc(e.to_status)} · <b>${esc(e.action)}</b> · ${esc(e.actor)} · ${esc(e.note || "")}
+  </div>`).join("") : `<div class="empty">暂无事件</div>`;
+}
+async function loadFlow() {
+  try {
+    const d = await api("/api/taskflow/overview");
+    const st = d.stats || {}, pol = d.policy || {};
+    $("flowState").textContent = `任务 ${st.tasks_total} 个 · 事件 ${st.events_total} 条 · 返工 ${st.reworks} 次 · 接管/停止 ${st.takeovers} 次 · 批准 ${st.approvals_total} 次`;
+    $("flowRules").innerHTML = (pol.states || []).map(flowStatusTag).join("");
+    $("flowPolicy").textContent = `返工上限 ${pol.max_retry} 次 · ${pol.approval_gate} · ${pol.delete_rule}；审核层：${(d.auditor && d.auditor.note) || "只读判定"}`;
+    const tasks = d.tasks || [];
+    $("flowCount").textContent = tasks.length;
+    $("flowTasks").innerHTML = tasks.length ? tasks.map((t) => `<div class="skill-box">
+      <div class="row between"><b>${esc(t.title)}</b>${flowStatusTag(t.status)}</div>
+      <div class="muted" style="margin-top:4px">编号 ${esc(t.id)} · 返工 ${t.retry}/${pol.max_retry} · 指纹 ${esc((t.content_hash || "—").slice(0, 12))}${t.human_takeover ? " · 已转人工" : ""}</div>
+      ${t.output ? `<div style="margin-top:6px;font-size:13px">${esc(t.output)}</div>` : ""}
+      <div class="row" style="gap:6px;margin-top:8px">${FLOW_ACTS.map(([a, label]) => `<button class="btn sm" data-fa="${a}" data-fid="${esc(t.id)}">${label}</button>`).join("")}</div>
+    </div>`).join("") : `<div class="empty">还没有任务：在上面填标题和资料，点「受理并跑闭环」</div>`;
+    $("flowEvents").innerHTML = flowEventsHtml(d.recent_events);
+  } catch (e) { $("flowState").textContent = "读取失败：" + e.message; }
+}
+$("flowTasks").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-fa]");
+  if (!b) return;
+  const id = b.dataset.fid, a = b.dataset.fa;
+  b.disabled = true;
+  try {
+    if (a === "events") {
+      const r = await api(`/api/taskflow/tasks/${id}/events`);
+      $("flowEvents").innerHTML = `<h3>任务 ${esc(id)} 的事件</h3>` + flowEventsHtml(r.events);
+      toast("已展开这条任务的事件");
+    } else {
+      let r;
+      if (a === "run") r = await api(`/api/taskflow/tasks/${id}/run`, { method: "POST" });
+      else if (a === "approve") r = await api(`/api/taskflow/tasks/${id}/approve`,
+        { method: "POST", body: JSON.stringify({ decision: "approve" }) });
+      else if (a === "delete") r = await api(`/api/taskflow/tasks/${id}`, { method: "DELETE" });
+      else r = await api(`/api/taskflow/tasks/${id}/act`,
+        { method: "POST", body: JSON.stringify({ action: a }) });
+      toast(a === "run" && r.review ? `闭环跑完：审核 ${r.review.verdict}，状态 ${r.task.status}` : (FLOW_OK[a] || "完成"));
+      loadFlow();
+    }
+  } catch (e) { toast("操作失败：" + e.message); }
+  b.disabled = false;
+});
+async function flowCreate(runIt) {
+  const title = $("flowTitle").value.trim(), text = $("flowText").value.trim();
+  if (!text) { toast("先粘贴一段资料"); return; }
+  try {
+    const t = await api("/api/taskflow/tasks", { method: "POST", body: JSON.stringify({ title, text }) });
+    if (runIt) {
+      const r = await api(`/api/taskflow/tasks/${t.id}/run`, { method: "POST" });
+      toast(`闭环跑完：审核 ${r.review ? r.review.verdict : "—"}，状态 ${r.task.status}`);
+    } else toast("任务已受理");
+    $("flowText").value = "";
+    loadFlow();
+  } catch (e) { toast("提交失败：" + e.message); }
+}
+$("btnFlowCreate").addEventListener("click", () => flowCreate(false));
+$("btnFlowRun").addEventListener("click", () => flowCreate(true));
+$("btnFlowRefresh").addEventListener("click", loadFlow);
+$("btnFlowAllEvents").addEventListener("click", async () => {
+  try {
+    const d = await api("/api/taskflow/overview");
+    $("flowEvents").innerHTML = flowEventsHtml(d.recent_events);
+    toast("已显示全部事件");
+  } catch (e) { toast("读取失败：" + e.message); }
 });
 
 // ---------------- 自我迭代 ----------------

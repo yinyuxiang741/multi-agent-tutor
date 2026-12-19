@@ -1,4 +1,4 @@
-"""HTTP 层：融合平台的接口 + 一张单页工作台（今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 助手 / 技能 / 专家团 / 自我迭代）。
+"""HTTP 层：融合平台的接口 + 一张单页工作台（今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 助手 / 技能 / 专家团 / 任务与审核 / 自我迭代）。
 
 启动：python run_cli.py serve --port 8765
 """
@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import dean, fusion, kp_chat, sandbox
+from . import auditor, dean, fusion, kp_chat, sandbox, taskflow
 from .agents import get_agent
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
@@ -90,6 +90,32 @@ class KpAskIn(BaseModel):
     question: str = Field(default="", max_length=600)
 
 
+class FlowIn(BaseModel):
+    title: str = Field(default="", max_length=120)
+    text: str = Field(min_length=1, max_length=20000)
+    kind: str = Field(default="questions", max_length=20)
+    timeout_s: float = Field(default=60, ge=5, le=3600)
+
+
+class FlowActIn(BaseModel):
+    action: str = Field(min_length=1, max_length=20)
+    note: str = Field(default="", max_length=300)
+
+
+class FlowApproveIn(BaseModel):
+    decision: str = Field(default="approve", max_length=10)
+    note: str = Field(default="", max_length=300)
+
+
+class FlowOutputIn(BaseModel):
+    output: str = Field(default="", max_length=5000)
+
+
+def _flow() -> taskflow.TaskFlow:
+    """每次取当前 agent 的 store 构造（测试替换 agent 后不会指向旧库）。"""
+    return taskflow.TaskFlow(agent.store)
+
+
 # 读上传文件：先按上限+1 读，超出直接拒收，避免把超大文件整个吞进内存
 async def _read_upload(file: UploadFile) -> bytes:
     from .docparse import MAX_BYTES
@@ -102,7 +128,7 @@ async def _read_upload(file: UploadFile) -> bytes:
 @app.get("/")
 @app.get("/tutor")
 def index():
-    """融合后的唯一页面：今天 / 资料与练习 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。"""
+    """融合后的唯一页面：今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 任务与审核 / 自我迭代。"""
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
@@ -375,6 +401,71 @@ def sandbox_reset():
     """清理重建：清空沙箱根目录（只动作业目录，不动数据库/资料）。"""
     res = sandbox.SANDBOX.reset()
     return {"ok": True, **res}
+
+
+# ---------- 任务状态机：受理→规划→执行→审核→（返工≤2）→交付→关闭，带审批闸门 ----------
+
+@app.get("/api/taskflow/overview")
+def flow_overview():
+    """状态机总览：统计、任务、最近事件、迁移规则、审核层权限声明。"""
+    return _flow().overview()
+
+
+@app.post("/api/taskflow/tasks")
+def flow_create(body: FlowIn):
+    """学生提交任务，状态 received（受理），写第一条事件。"""
+    return _flow().create(body.title, body.text, body.kind, body.timeout_s)
+
+
+@app.get("/api/taskflow/tasks/{tid}")
+def flow_detail(tid: str):
+    f = _flow()
+    return {"task": f.get(tid), "events": f.events(tid, 80)}
+
+
+@app.get("/api/taskflow/tasks/{tid}/events")
+def flow_events(tid: str):
+    return {"events": _flow().events(tid, 80)}
+
+
+@app.post("/api/taskflow/tasks/{tid}/run")
+def flow_run(tid: str):
+    """完整闭环：执行（真拆知识点+出题）→ 审核层逐字核对 → 返工/通过 → 交付。"""
+    return _flow().run(tid)
+
+
+@app.post("/api/taskflow/tasks/{tid}/act")
+def flow_act(tid: str, body: FlowActIn):
+    """单个状态迁移动作。submit/pass 的执行证据与审核结论只能由服务端算，不许客户端伪造。"""
+    if body.action in ("submit", "pass"):
+        raise AgentError("SERVER_SIDE_ONLY",
+                         "送审与放行必须由服务端跑完执行/审核后内部完成，请用 /run 或直接调用动作外的接口", 400)
+    return _flow().act(tid, body.action, actor="student", note=body.note)
+
+
+@app.post("/api/taskflow/tasks/{tid}/approve")
+def flow_approve(tid: str, body: FlowApproveIn):
+    """审批闸门：写 approvals + 一条同状态事件；否决转人工接管。"""
+    return _flow().approve(tid, body.decision, note=body.note)
+
+
+@app.put("/api/taskflow/tasks/{tid}/output")
+def flow_output(tid: str, body: FlowOutputIn):
+    """改交付内容 → 指纹变化，原批准失效，需重新批准。"""
+    return _flow().set_output(tid, body.output)
+
+
+@app.delete("/api/taskflow/tasks/{tid}")
+def flow_delete(tid: str):
+    """删除只收「取消」，其它状态 409。"""
+    return _flow().delete(tid)
+
+
+@app.get("/api/taskflow/auditor")
+def flow_auditor():
+    """审核层规则与权限声明（纯规则、零模型调用）。"""
+    return {"checks": auditor.CHECK_LEVEL, "max_rework": auditor.MAX_REWORK,
+            "permissions": auditor.permissions()}
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

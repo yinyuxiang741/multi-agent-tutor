@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import time
 
-from .agents import get_agent
+from .agents import get_agent, permissions_for
 
 # 融合后的子智能体清单：给「专家团」页展示（哪些是原班人马、哪些是并入的）
 FUSED_AGENTS = [
@@ -41,8 +41,9 @@ FUSED_AGENTS = [
 
 
 def catalog() -> dict:
-    """融合后的子智能体清单（给「专家团」页）。"""
-    return {"total": len(FUSED_AGENTS), "agents": FUSED_AGENTS}
+    """融合后的子智能体清单（给「专家团」页），每项附带工具权限声明。"""
+    agents = [{**a, "permissions": permissions_for(a["id"])} for a in FUSED_AGENTS]
+    return {"total": len(agents), "agents": agents}
 
 
 def today(store, evo: dict | None = None) -> dict:

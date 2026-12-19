@@ -76,6 +76,28 @@ CREATE TABLE IF NOT EXISTS sandbox_jobs(
   limits TEXT NOT NULL DEFAULT '{}', detail TEXT NOT NULL DEFAULT '{}',
   created_at REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_sbx_created ON sandbox_jobs(created_at);
+
+-- 任务状态机与审批闸门：受理→规划→执行→审核→交付→关闭（异常/取消为旁支）
+CREATE TABLE IF NOT EXISTS taskflow_tasks(
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'questions',
+  status TEXT NOT NULL DEFAULT 'received', payload TEXT NOT NULL DEFAULT '{}',
+  output TEXT NOT NULL DEFAULT '', content_hash TEXT NOT NULL DEFAULT '',
+  evidence TEXT NOT NULL DEFAULT '{}', retry INTEGER NOT NULL DEFAULT 0,
+  approval_id TEXT, human_takeover INTEGER NOT NULL DEFAULT 0,
+  timeout_s REAL NOT NULL DEFAULT 60, created_at REAL NOT NULL, updated_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_tf_status ON taskflow_tasks(status);
+
+CREATE TABLE IF NOT EXISTS taskflow_events(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL, from_status TEXT,
+  to_status TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL DEFAULT 'system',
+  note TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '{}', created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_tfe_task ON taskflow_events(task_id, id);
+
+CREATE TABLE IF NOT EXISTS approvals(
+  id TEXT PRIMARY KEY, task_id TEXT NOT NULL, content_hash TEXT NOT NULL,
+  decision TEXT NOT NULL, actor TEXT NOT NULL DEFAULT 'student',
+  note TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_appr_task ON approvals(task_id, created_at);
 """
 
 
@@ -473,3 +495,114 @@ class Store:
         by_status = {r["status"]: int(r["c"]) for r in rows}
         return {"jobs_total": int(total or 0), "jobs_by_status": by_status,
                 "jobs_blocked": sum(v for k, v in by_status.items() if k in ("blocked", "timeout", "resource", "killed"))}
+
+    # ---- taskflow_tasks / taskflow_events / approvals（状态机与审批闸门） ----
+    @staticmethod
+    def _tf(d: dict) -> dict:
+        for k in ("payload", "evidence"):
+            try:
+                d[k] = json.loads(d.get(k) or "{}")
+            except ValueError:
+                d[k] = {}
+        d["human_takeover"] = bool(d["human_takeover"])
+        return d
+
+    def tf_create(self, tid: str, title: str, kind: str, payload: dict,
+                  timeout_s: float = 60) -> dict:
+        now = time.time()
+        with self._conn() as con:
+            con.execute("INSERT INTO taskflow_tasks(id,title,kind,status,payload,timeout_s,created_at,updated_at)"
+                        " VALUES(?,?,?,'received',?,?,?,?)",
+                        (tid, title, kind, json.dumps(payload, ensure_ascii=False), timeout_s, now, now))
+        return self.tf_get(tid)
+
+    def tf_get(self, tid: str) -> dict | None:
+        with self._conn() as con:
+            r = con.execute("SELECT * FROM taskflow_tasks WHERE id=?", (tid,)).fetchone()
+        return self._tf(dict(r)) if r else None
+
+    def tf_list(self, limit: int = 50) -> list[dict]:
+        with self._conn() as con:
+            rows = con.execute("SELECT * FROM taskflow_tasks ORDER BY created_at DESC LIMIT ?",
+                               (int(limit),)).fetchall()
+        return [self._tf(dict(r)) for r in rows]
+
+    def tf_update(self, tid: str, **fields) -> bool:
+        allow = {"status", "payload", "output", "content_hash", "evidence", "retry",
+                 "approval_id", "human_takeover", "timeout_s"}
+        sets, vals = [], []
+        for k, v in fields.items():
+            if k not in allow:
+                continue
+            if k in ("payload", "evidence"):
+                v = json.dumps(v, ensure_ascii=False)
+            if k == "human_takeover":
+                v = int(bool(v))
+            sets.append(f"{k}=?")
+            vals.append(v)
+        if not sets:
+            return False
+        sets.append("updated_at=?")
+        vals.extend([time.time(), tid])
+        with self._conn() as con:
+            cur = con.execute(f"UPDATE taskflow_tasks SET {','.join(sets)} WHERE id=?", vals)
+        return cur.rowcount > 0
+
+    def tf_event(self, task_id: str, from_status: str | None, to_status: str,
+                 action: str, actor: str = "system", note: str = "", detail: dict | None = None):
+        with self._conn() as con:
+            con.execute("INSERT INTO taskflow_events(task_id,from_status,to_status,action,actor,note,detail,created_at)"
+                        " VALUES(?,?,?,?,?,?,?,?)",
+                        (task_id, from_status, to_status, action, actor, note[:500],
+                         json.dumps(detail or {}, ensure_ascii=False), time.time()))
+
+    def tf_events(self, tid: str | None = None, limit: int = 80) -> list[dict]:
+        with self._conn() as con:
+            if tid:
+                rows = con.execute("SELECT * FROM taskflow_events WHERE task_id=? ORDER BY id DESC LIMIT ?",
+                                   (tid, int(limit))).fetchall()
+            else:
+                rows = con.execute("SELECT * FROM taskflow_events ORDER BY id DESC LIMIT ?",
+                                   (int(limit),)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["detail"] = json.loads(d.get("detail") or "{}")
+            except ValueError:
+                d["detail"] = {}
+            out.append(d)
+        return out
+
+    def tf_approval(self, aid: str, task_id: str, content_hash: str,
+                    decision: str, actor: str = "student", note: str = "") -> str:
+        with self._conn() as con:
+            con.execute("INSERT INTO approvals(id,task_id,content_hash,decision,actor,note,created_at)"
+                        " VALUES(?,?,?,?,?,?,?)",
+                        (aid, task_id, content_hash, decision, actor, note[:300], time.time()))
+        return aid
+
+    def tf_latest_approval(self, tid: str) -> dict | None:
+        with self._conn() as con:
+            r = con.execute("SELECT * FROM approvals WHERE task_id=? ORDER BY created_at DESC, id DESC LIMIT 1",
+                            (tid,)).fetchone()
+        return dict(r) if r else None
+
+    def tf_stats(self) -> dict:
+        with self._conn() as con:
+            rows = con.execute("SELECT status, COUNT(*) AS c FROM taskflow_tasks GROUP BY status").fetchall()
+            ev = con.execute("SELECT action, COUNT(*) AS c FROM taskflow_events GROUP BY action").fetchall()
+            ap = con.execute("SELECT COUNT(*) AS c FROM approvals").fetchone()["c"]
+        by_status = {r["status"]: int(r["c"]) for r in rows}
+        by_action = {r["action"]: int(r["c"]) for r in ev}
+        return {"tasks_total": sum(by_status.values()), "by_status": by_status, "by_action": by_action,
+                "events_total": sum(by_action.values()), "approvals_total": int(ap or 0),
+                "reworks": by_action.get("rework", 0), "takeovers": by_action.get("takeover", 0)
+                            + by_action.get("abort", 0)}
+
+    def tf_delete(self, tid: str) -> bool:
+        with self._conn() as con:
+            cur = con.execute("DELETE FROM taskflow_tasks WHERE id=?", (tid,))
+            con.execute("DELETE FROM taskflow_events WHERE task_id=?", (tid,))
+            con.execute("DELETE FROM approvals WHERE task_id=?", (tid,))
+        return cur.rowcount > 0
