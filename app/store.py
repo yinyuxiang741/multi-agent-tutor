@@ -34,6 +34,32 @@ CREATE TABLE IF NOT EXISTS runs(
 CREATE INDEX IF NOT EXISTS idx_kp_material ON knowledge_points(material_id);
 CREATE INDEX IF NOT EXISTS idx_q_material ON questions(material_id);
 CREATE INDEX IF NOT EXISTS idx_attempt_kp ON attempts(kp_id);
+
+-- 融合层（从学习台并入的原生能力）：错题本 / 学习计时 / 待办 / 记录
+CREATE TABLE IF NOT EXISTS mistakes(
+  id TEXT PRIMARY KEY, question_id TEXT NOT NULL UNIQUE, kp_id TEXT NOT NULL,
+  material_id TEXT NOT NULL, kp_title TEXT NOT NULL DEFAULT '', stem TEXT NOT NULL DEFAULT '',
+  material_title TEXT NOT NULL DEFAULT '',
+  student_answer TEXT NOT NULL DEFAULT '', feedback TEXT, error_type TEXT,
+  wrong_count INTEGER NOT NULL DEFAULT 1, stage INTEGER NOT NULL DEFAULT 0,
+  review_count INTEGER NOT NULL DEFAULT 0, mastered INTEGER NOT NULL DEFAULT 0,
+  last_wrong_at REAL NOT NULL, due_at REAL NOT NULL,
+  created_at REAL NOT NULL, updated_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_mistake_due ON mistakes(mastered, due_at);
+
+CREATE TABLE IF NOT EXISTS study_sessions(
+  id TEXT PRIMARY KEY, day TEXT NOT NULL, minutes REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'timer', created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_study_day ON study_sessions(day);
+
+CREATE TABLE IF NOT EXISTS tasks(
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'todo',
+  due TEXT, note TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL, updated_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_task_state ON tasks(state);
+
+CREATE TABLE IF NOT EXISTS notes(
+  id TEXT PRIMARY KEY, content TEXT NOT NULL, kp_id TEXT, material_id TEXT,
+  created_at REAL NOT NULL);
 """
 
 
@@ -219,6 +245,131 @@ class Store:
                 n = int(r["attempts"]); credit = float(r["credit"] or 0)
                 out[kp["id"]] = {"attempts": n, "correct": round(credit, 1), "mastery": round(credit / n, 3)}
         return out
+
+    # ---- mistakes（错题本） ----
+    def get_mistake_by_question(self, question_id: str) -> dict | None:
+        with self._conn() as con:
+            r = con.execute("SELECT * FROM mistakes WHERE question_id=?", (question_id,)).fetchone()
+        return dict(r) if r else None
+
+    def get_mistake(self, mid: str) -> dict | None:
+        with self._conn() as con:
+            r = con.execute("SELECT * FROM mistakes WHERE id=?", (mid,)).fetchone()
+        return dict(r) if r else None
+
+    def insert_mistake(self, question_id: str, kp_id: str, material_id: str, kp_title: str,
+                       stem: str, material_title: str, student_answer: str, feedback: str,
+                       error_type: str | None, due_at: float) -> str:
+        mid, now = _id("mis"), time.time()
+        with self._conn() as con:
+            con.execute("""INSERT INTO mistakes(id,question_id,kp_id,material_id,kp_title,stem,material_title,
+                student_answer,feedback,error_type,wrong_count,stage,review_count,mastered,last_wrong_at,due_at,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,1,0,0,0,?,?,?,?)""",
+                        (mid, question_id, kp_id, material_id, kp_title, stem, material_title,
+                         student_answer, feedback, error_type, now, due_at, now, now))
+        return mid
+
+    def update_mistake(self, mid: str, **fields) -> None:
+        allowed = {"student_answer", "feedback", "error_type", "wrong_count", "stage", "review_count",
+                   "mastered", "last_wrong_at", "due_at"}
+        cols = [(k, v) for k, v in fields.items() if k in allowed]
+        if not cols:
+            return
+        cols.append(("updated_at", time.time()))
+        sql = "UPDATE mistakes SET " + ", ".join(f"{k}=?" for k, _ in cols) + " WHERE id=?"
+        with self._conn() as con:
+            con.execute(sql, [v for _, v in cols] + [mid])
+
+    def list_mistakes(self, due_only: bool = False, include_mastered: bool = False) -> list[dict]:
+        sql = "SELECT * FROM mistakes WHERE 1=1"
+        args: list = []
+        if due_only:
+            sql += " AND mastered=0 AND due_at<=?"
+            args.append(time.time())
+        if not include_mastered:
+            sql += " AND mastered=0"
+        sql += " ORDER BY due_at, created_at DESC"
+        with self._conn() as con:
+            rows = con.execute(sql, args).fetchall()
+        return [dict(r) for r in rows]
+
+    def mistake_stats(self) -> dict:
+        now = time.time()
+        with self._conn() as con:
+            r = con.execute("""SELECT COUNT(*) AS total,
+                SUM(CASE WHEN mastered=0 THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN mastered=0 AND due_at<=? THEN 1 ELSE 0 END) AS due,
+                SUM(CASE WHEN mastered=1 THEN 1 ELSE 0 END) AS mastered
+                FROM mistakes""", (now,)).fetchone()
+        return {"total": int(r["total"] or 0), "pending": int(r["pending"] or 0),
+                "due": int(r["due"] or 0), "mastered": int(r["mastered"] or 0)}
+
+    def delete_mistake(self, mid: str) -> bool:
+        with self._conn() as con:
+            return con.execute("DELETE FROM mistakes WHERE id=?", (mid,)).rowcount > 0
+
+    # ---- study_sessions（学习计时） ----
+    def add_study(self, day: str, minutes: float, source: str = "timer") -> str:
+        sid = _id("st")
+        with self._conn() as con:
+            con.execute("INSERT INTO study_sessions(id,day,minutes,source,created_at) VALUES(?,?,?,?,?)",
+                        (sid, day, round(float(minutes), 2), source, time.time()))
+        return sid
+
+    def study_days(self) -> list[tuple[str, float]]:
+        with self._conn() as con:
+            rows = con.execute("SELECT day, SUM(minutes) AS minutes FROM study_sessions GROUP BY day ORDER BY day DESC").fetchall()
+        return [(r["day"], float(r["minutes"] or 0)) for r in rows]
+
+    # ---- tasks（待办） ----
+    def add_task(self, title: str, due: str | None = None, note: str = "", state: str = "todo") -> str:
+        tid, now = _id("t"), time.time()
+        with self._conn() as con:
+            con.execute("INSERT INTO tasks(id,title,state,due,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                        (tid, title, state, due, note, now, now))
+        return tid
+
+    def list_tasks(self) -> list[dict]:
+        with self._conn() as con:
+            rows = con.execute("""SELECT * FROM tasks ORDER BY
+                CASE state WHEN 'doing' THEN 0 WHEN 'todo' THEN 1 WHEN 'done' THEN 2 ELSE 3 END,
+                created_at DESC""").fetchall()
+        return [dict(r) for r in rows]
+
+    def get_task(self, tid: str) -> dict | None:
+        with self._conn() as con:
+            r = con.execute("SELECT * FROM tasks WHERE id=?", (tid,)).fetchone()
+        return dict(r) if r else None
+
+    def update_task(self, tid: str, **fields) -> bool:
+        allowed = {"title", "state", "due", "note"}
+        cols = [(k, v) for k, v in fields.items() if k in allowed and v is not None]
+        if not cols:
+            return bool(self.get_task(tid))
+        cols.append(("updated_at", time.time()))
+        sql = "UPDATE tasks SET " + ", ".join(f"{k}=?" for k, _ in cols) + " WHERE id=?"
+        with self._conn() as con:
+            return con.execute(sql, [v for _, v in cols] + [tid]).rowcount > 0
+
+    def delete_task(self, tid: str) -> bool:
+        with self._conn() as con:
+            return con.execute("DELETE FROM tasks WHERE id=?", (tid,)).rowcount > 0
+
+    # ---- notes（记录） ----
+    def add_note(self, content: str) -> str:
+        nid = _id("n")
+        with self._conn() as con:
+            con.execute("INSERT INTO notes(id,content,created_at) VALUES(?,?,?)", (nid, content, time.time()))
+        return nid
+
+    def list_notes(self, limit: int = 30) -> list[dict]:
+        with self._conn() as con:
+            rows = con.execute("SELECT * FROM notes ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_note(self, nid: str) -> bool:
+        with self._conn() as con:
+            return con.execute("DELETE FROM notes WHERE id=?", (nid,)).rowcount > 0
 
     # ---- runs ----
     def add_run(self, kind: str, material_id: str | None, mode: str, degraded: bool, steps: list[dict]) -> str:

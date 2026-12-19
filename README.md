@@ -205,37 +205,40 @@ multi-agent-tutor/
 - 测试：`tests/test_platform.py` 13 项（技能生成/重复/过薄/非法名、四模式、总览结构、HTTP 冒烟），全量 113 项。
 
 
-## 十、统一门户：8765 × 8000 优胜劣汰（`app/unified.py` + `static/portal.html`）
+## 十、融合：把两套系统炼成一套（`app/fusion.py` + 11 个子智能体）
 
-8765（测评工坊）与 8000（学习台·知序）合成**一个入口、一个端口**：8765 进程对外，`/` 是统一门户，老页面各归其位。
+上一版做的是「门户 + 反代」：`/` 放一个对比页，`/learn/` 把 8000 的页面嵌进来——两个进程、两套库、两张皮。这一版把门户和反代整个删掉，改成真融合：**一个进程、一个库、一个页面、一套子智能体**。
 
-| 路径 | 是什么 | 实现 |
+### 保留了谁的精华
+
+| 来自 | 留下并重写进 8765 的能力 | 落在哪 |
 |---|---|---|
-| `/` | 统一门户：今日总览（两边实时计数）+ 两个工作区入口 + 优胜劣汰裁决表 | `portal.html` + `/api/unified/overview` |
-| `/tutor` | 原 8765 平台（资料与练习 / 学科技能 / 学科助手 / 专家团 / 自我迭代） | 原 `index.html`（原 `/` 挪到这里） |
-| `/learn/` | 原 8000 学习台（今天 / 课程进度 / 待办 / 问 AI / 看教材 / 错题 / 复习 / 记录 / 两列对照 / 本周计划） | 反代到 `127.0.0.1:8000`，`LEARN_URL` 可覆盖 |
-| `/api/unified/learn/start` | 学习台没开时由门户把它拉起来（独立进程，不阻塞网关） | `subprocess.Popen` + 20 秒健康轮询 |
-| `/api/unified/overview` | 两边合并总览；学习台离线时 `learn.online=false` 并给提示，不报错 | 并发 GET 8000 的 tasks / auto/today / study/stats / mistakes/stats |
+| 知序学习台（原 8000） | 「今天，就学这一节」首页 + 今日建议 + 进度 / 连续天数 | `today_agent`、`/api/fused/today` |
+| 知序学习台 | 错题本 + 间隔复习（答错自动收、当天可重练、1 天 → 3 天、连对 3 次算掌握） | `review_agent`、`/api/fused/mistakes*` |
+| 知序学习台 | 只认计时器的学习计时 | `study_agent`、`/api/fused/study/*` |
+| 知序学习台 | 待办清单 | `task_agent`、`/api/fused/tasks*` |
+| 知序学习台 | 学习随记 | `note_agent`、`/api/fused/notes*` |
+| 知序学习台 | 暖白纸感 + 深林绿 + 左侧导航 + 「今天」式布局（前端外观） | `app/static/index.html` 整页重写 |
+| 多级学习智能体（原 8765） | 全部教学链：解析（含乱码 OCR）→ 拆解 → 出题 → 批改 → 规划 → 讲解；学科技能生成；学科助手四模式；专家团；自我迭代引擎与质量门 | 原有 6 个子智能体 + `dean` / `evolution` 不动 |
 
-### 反代怎么做到不改 8000 一行代码
+### 舍弃了什么
 
-8000 的前端里写死了绝对路径（`/static/...`、`/api/...`、`/metrics`）。代理在返回文本（html / js / css / json）时把它们改写成 `/learn/...` 前缀——只动带引号或 `url(` 开头的字符串，外链（如 `open.bigmodel.cn/api/...`）不受影响；响应头 `Location` 是站内绝对路径时同样补前缀。二进制响应原样透传。
+- 门户页、`unified.py` 反向代理、`/learn/` 入口（拼接感来源）。
+- 8000 那套 5272 行单体 `app.py` + 3040 行 `app.js` 的巨石架构与第二套数据库（不再运行；代码和数据原样留作备份）。
+- 8000 独有的「锁定教材 115 条课程进度 / 看教材 / 两列对照 / 多技能长对话」没有并进来——它们和 8765 的资料解析重复或绑死单本教材；需要哪条再说。
 
-### 优胜劣汰裁决（`DECISIONS`，门户里可看）
+### 融合后的结构
 
-| 归属 | 能力 |
-|---|---|
-| 测评工坊（8765）胜出 | 资料上传与解析（多格式 + 乱码 OCR + 100 万字）、知识点拆解（先修 + 40 点 + 过滤）、出题与批改（Golden Set + 留出集） |
-| 学习台（8000）胜出 | 错题归档与复习（间隔重复）、学习规划（容量估算 + 批准建单）、答疑讲解（多技能对话 + 记忆） |
-| 合并收窄 | 8765「学科助手」定位为资料内快问（离线、带逐字出处、秒回）；模型对话走学习台「问 AI」 |
-| 各自独有 | 8765：学科技能生成、自我迭代/质量门/CI；8000：课程进度与计时、待办状态机、记录与记忆、看教材 |
-| 本次新建 | 门户与合并总览 |
+- 子智能体 11 个（`app/agents/__init__.py` 注册表）：loader / material / question / grader / planner / tutor（原班）+ review / study / task / note / today（并入）。
+- 批改子智能体每次作答都会多做一步「错题记账」：答错 → 进错题本并当天到期；答对 → 复习阶段 +1，连对 3 次标掌握（`orchestrator.submit_answer` 调 `review_agent.note_answer`）。
+- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes`。
+- 页面八个视图（同一页左侧导航切换，支持 `#today` `#study` `#review` `#tasks` `#assistant` `#skills` `#team` `#evo` 深链）：今天 / 资料与练习 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
 
-处理原则：**入口只留胜者**，败者入口在门户里不单列；两个老系统代码保留原样（不改 8000 的 133 项测试，8765 自己的 122 项测试全过）。
+### 接口一览（融合层）
 
-### 运维与边界
+`GET /api/fused/today` · `GET /api/fused/agents` · `POST /api/fused/study/tick` · `GET /api/fused/study/stats` · `GET /api/fused/mistakes?due=1` · `POST /api/fused/mistakes/{id}/master` · `DELETE /api/fused/mistakes/{id}` · `GET|POST /api/fused/tasks` · `PATCH|DELETE /api/fused/tasks/{id}` · `GET|POST /api/fused/notes` · `DELETE /api/fused/notes/{id}`
 
-- 唯一用户仍是学生本人，不设教师端。
-- 启动顺序：先起 8765（`python run_cli.py serve --port 8765`），学习台没开时在门户点「启动学习台」即可；8000 的日志在 `learning-agent-system/data/server.log`。
-- 学习台挂掉时 `/learn/*` 返回 502 `LEARN_OFFLINE`，页面显示两段式提示（什么事 + 怎么办）。
-- 测试：`tests/test_unified.py` 10 项（路径改写 / 不误伤外链 / 裁决表 / `/learn` 307 / 反代改写与 POST 透传 / Location 前缀 / 总览聚合 / 离线降级 / 502 信封 / 拉起幂等）；全量 122 项。
+### 测试与验证
+
+- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；全量 **128 项通过**；审计探针 10.00 PASS。
+- 用 Edge + CDP 在真实浏览器里点了一遍：加/删记录、加/删待办、打开资料出题、答错 → 错题角标变 1 → 错题复习页出现卡片 → 标「我已经会了」后清零、学习计时记入今日时长、学科助手作答、专家团 6 组 + 11 个融合智能体。

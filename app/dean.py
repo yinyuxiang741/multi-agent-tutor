@@ -551,7 +551,7 @@ GROUPS = [
      "source": "预留 · 未接入（不假装在线）", "core": False},
     {"id": "audit", "order": 6, "name": "质检与审计专家", "duty": "逐字核验、查答案泄漏、批改校准、迭代门禁",
      "inputs": "各专家产出", "outputs": "质检结论 + 批改校准 κ + 策略版本",
-     "source": "审计探针 + 批改校准 + 自我迭代引擎", "core": False},
+     "source": "审计探针 + 批改校准 + 自我迭代引擎", "core": True},
 ]
 
 
@@ -578,11 +578,15 @@ def overview(store, evo: dict | None = None) -> dict:
     cal = _calibration()
     evo = evo or {}
     runs = store.list_runs(5)
+    ms = store.mistake_stats()
+    open_tasks = sum(1 for t in store.list_tasks() if t["state"] in ("todo", "doing"))
     live = {
         "ingest": f"{len(mats)} 份资料（文件来源 {n_file} 份）",
         "structure": f"{n_kp} 个知识点",
-        "exam": f"{n_q} 道题 · 已作答 {n_att} 次" + (f" · 正确率 {round(acc * 100)}%" if acc is not None else ""),
-        "coach": f"{len(subj)} 个学科技能（{'、'.join(s['name'] for s in subj) or '暂无'}）",
+        "exam": (f"{n_q} 道题 · 已作答 {n_att} 次" + (f" · 正确率 {round(acc * 100)}%" if acc is not None else "")
+                 + f" · 错题本待复习 {ms['due']} 道"),
+        "coach": (f"{len(subj)} 个学科技能（{'、'.join(s['name'] for s in subj) or '暂无'}）"
+                  + f" · 待办 {open_tasks} 项"),
         "research": "预留 · 未接入",
         "audit": (f"策略 v{evo.get('version', '—')} · 奖励记录 {evo.get('episodes', 0)} 条"
                   + (f" · 批改 κ={cal['kappa']:.2f}" if cal.get("kappa") is not None else "")),

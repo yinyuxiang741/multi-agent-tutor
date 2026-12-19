@@ -55,8 +55,11 @@ class ParserRegistryTest(unittest.TestCase):
 
 
 class AgentRegistryTest(unittest.TestCase):
-    def test_six_builtin_agents_registered(self):
-        self.assertEqual(set(AGENTS), {"loader", "material", "question", "grader", "planner", "tutor"})
+    def test_builtin_agents_registered(self):
+        # 6 个教学链子智能体（多级学习智能体）+ 5 个融合并入的学习闭环子智能体（原知序学习台）
+        expected = {"loader", "material", "question", "grader", "planner", "tutor",
+                    "review", "study", "task", "note", "today"}
+        self.assertEqual(set(AGENTS), expected)
         for name in AGENTS:
             self.assertTrue(callable(get_agent(name).run), name)
 

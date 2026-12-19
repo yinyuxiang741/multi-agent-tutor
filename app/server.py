@@ -1,4 +1,4 @@
-"""HTTP 层：把 L1 总控的 6 个动作暴露成接口 + 一张单页工作台。
+"""HTTP 层：融合平台的接口 + 一张单页工作台（今天 / 资料与练习 / 错题复习 / 待办 / 助手 / 技能 / 专家团 / 自我迭代）。
 
 启动：python run_cli.py serve --port 8765
 """
@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import dean
-from . import unified
+from . import dean, fusion
+from .agents import get_agent
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
 from .evolution.policy import PolicyError
@@ -21,7 +21,7 @@ from .orchestrator import MultiLevelAgent
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 
-app = FastAPI(title="多级学习智能体", version="1.0.0")
+app = FastAPI(title="知序 · 融合学习平台", version="2.0.0")
 agent = MultiLevelAgent()
 evo = EvolutionEngine()
 
@@ -65,6 +65,27 @@ class AskIn(BaseModel):
     message: str = Field(default="", max_length=500)
 
 
+class StudyTickIn(BaseModel):
+    seconds: float = Field(default=30, ge=1, le=1800)
+
+
+class TaskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    due: str | None = Field(default=None, max_length=10)
+    note: str = Field(default="", max_length=300)
+
+
+class TaskPatchIn(BaseModel):
+    title: str | None = Field(default=None, max_length=120)
+    state: str | None = Field(default=None, max_length=12)
+    due: str | None = Field(default=None, max_length=10)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class NoteIn(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
 # 读上传文件：先按上限+1 读，超出直接拒收，避免把超大文件整个吞进内存
 async def _read_upload(file: UploadFile) -> bytes:
     from .docparse import MAX_BYTES
@@ -74,9 +95,10 @@ async def _read_upload(file: UploadFile) -> bytes:
     return data
 
 
+@app.get("/")
 @app.get("/tutor")
 def index():
-    """原测评工坊页面（统一门户在 `/`，由 unified.install 注册）。"""
+    """融合后的唯一页面：今天 / 资料与练习 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。"""
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
@@ -223,7 +245,86 @@ def assistant_ask(body: AskIn):
     return dean.assistant_reply(agent.store, body.skill, body.mode, body.message)
 
 
-app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
+# ---------- 融合层：今天 / 错题复习 / 学习计时 / 待办 / 记录 ----------
 
-# 统一门户：`/` 门户、`/tutor` 测评工坊、`/learn/` 学习台（8000 反代）、`/api/unified/*`
-unified.install(app, agent, evo)
+@app.get("/api/fused/today")
+def fused_today():
+    """今日总览：先学哪一节 + 待复习 + 待办 + 今日时长 + 进度。"""
+    return fusion.today(agent.store, evo.status())
+
+
+@app.get("/api/fused/agents")
+def fused_agents():
+    """融合后的 11 个子智能体清单（标明来源：多级学习智能体 / 知序学习台并入）。"""
+    return fusion.catalog()
+
+
+@app.get("/api/fused/study/stats")
+def study_stats():
+    return get_agent("study").stats(agent.store)
+
+
+@app.post("/api/fused/study/tick")
+def study_tick(body: StudyTickIn):
+    """计时器报一段学习时长（秒），记到当天账上。"""
+    return get_agent("study").tick(agent.store, body.seconds)
+
+
+@app.get("/api/fused/mistakes")
+def mistakes_list(due: int = 0):
+    return get_agent("review").run(agent.store, due_only=bool(due))
+
+
+@app.post("/api/fused/mistakes/{mid}/master")
+def mistake_master(mid: str):
+    if not get_agent("review").mark_mastered(agent.store, mid):
+        raise AgentError("NOT_FOUND", "找不到这条错题", 404)
+    return {"ok": True, "stats": agent.store.mistake_stats()}
+
+
+@app.delete("/api/fused/mistakes/{mid}")
+def mistake_delete(mid: str):
+    if not get_agent("review").remove(agent.store, mid):
+        raise AgentError("NOT_FOUND", "找不到这条错题", 404)
+    return {"ok": True, "stats": agent.store.mistake_stats()}
+
+
+@app.get("/api/fused/tasks")
+def tasks_list():
+    return get_agent("task").run(agent.store)
+
+
+@app.post("/api/fused/tasks")
+def task_add(body: TaskIn):
+    return get_agent("task").add(agent.store, body.title, body.due, body.note)
+
+
+@app.patch("/api/fused/tasks/{tid}")
+def task_update(tid: str, body: TaskPatchIn):
+    return get_agent("task").update(agent.store, tid, title=body.title, state=body.state,
+                                    due=body.due, note=body.note)
+
+
+@app.delete("/api/fused/tasks/{tid}")
+def task_delete(tid: str):
+    get_agent("task").remove(agent.store, tid)
+    return {"ok": True}
+
+
+@app.get("/api/fused/notes")
+def notes_list(limit: int = 30):
+    return get_agent("note").run(agent.store, limit=limit)
+
+
+@app.post("/api/fused/notes")
+def note_add(body: NoteIn):
+    return get_agent("note").add(agent.store, body.content)
+
+
+@app.delete("/api/fused/notes/{nid}")
+def note_delete(nid: str):
+    get_agent("note").remove(agent.store, nid)
+    return {"ok": True}
+
+
+app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

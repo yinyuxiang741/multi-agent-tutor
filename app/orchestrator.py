@@ -26,6 +26,7 @@ question_agent = get_agent("question")
 grader_agent = get_agent("grader")
 planner_agent = get_agent("planner")
 tutor_agent = get_agent("tutor")
+review_agent = get_agent("review")  # 融合层：答错自动进错题本、答对推进复习
 
 
 class MultiLevelAgent:
@@ -163,6 +164,7 @@ class MultiLevelAgent:
         trace = Trace()
         g = grader_agent.run(q, answer or "", self.llm, trace=trace)
         attempt_id = self.store.add_attempt(question_id, q["kp_id"], answer or "", g)
+        mistake = review_agent.note_answer(self.store, q, answer or "", g, trace=trace)
 
         mastery = self.store.mastery(q["material_id"])
         kps = self.store.get_kps(q["material_id"])
@@ -174,7 +176,7 @@ class MultiLevelAgent:
             "grade": {"verdict": g["verdict"], "score": g["score"], "error_type": g.get("error_type"),
                       "feedback": g["feedback"], "next_hint": g.get("next_hint"), "origin": g["origin"]},
             "mastery": mastery.get(q["kp_id"]), "next": next_step, "plan_top": plan[0] if plan else None,
-            "run": run,
+            "mistake": mistake, "run": run,
         }
 
     # ---------- 动作 4：学习计划 ----------
