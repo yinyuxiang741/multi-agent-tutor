@@ -98,6 +98,46 @@ def serve(host: str, port: int) -> int:
     return 0
 
 
+def evolve(action: str, version: int | None, as_json: bool, base_dir: str | None) -> int:
+    """自我迭代：status 看状态 / cycle 跑一轮 / rollback 回滚到旧版本。"""
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    from app.evolution.engine import EvolutionEngine
+    from app.evolution.policy import PolicyError
+    eng = EvolutionEngine(base_dir=base_dir)
+    try:
+        if action == "status":
+            out = eng.status()
+        elif action == "cycle":
+            out = eng.run_cycle()
+        elif action == "rollback":
+            if version is None:
+                print("rollback 需要 --version N", file=sys.stderr)
+                return 2
+            out = eng.rollback(version)
+        else:
+            print(f"未知动作：{action}", file=sys.stderr)
+            return 2
+    except PolicyError as exc:
+        print(f"策略错误：{exc}", file=sys.stderr)
+        return 1
+    if as_json:
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return 0
+    if action == "status":
+        print(f"策略版本：v{out['version']}（历史版本 {out['versions']}）")
+        print(f"策略：{json.dumps(out['policy'], ensure_ascii=False)}")
+        print(f"奖励记录：{out['episodes']} 条，平均奖励 {out['avg_reward']}，等级分布 {out['grades']}")
+        print(f"教训：共 {out['lessons']['total']} 条，待处理 {out['lessons']['open']} 条")
+        for l in out["lessons"]["items"][:8]:
+            print(f"  - [{l['status']}] {l['key']} ×{l['count']}：{l['suggestion']}")
+        if out.get("last_cycle"):
+            print(f"上一轮：{out['last_cycle']}")
+    else:
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="多级学习智能体")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -110,12 +150,19 @@ def main() -> int:
     s = sub.add_parser("serve", help="启动网页工作台")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8765)
+    e = sub.add_parser("evolve", help="自我迭代：status / cycle / rollback")
+    e.add_argument("action", choices=("status", "cycle", "rollback"))
+    e.add_argument("--version", type=int, default=None)
+    e.add_argument("--dir", dest="base_dir", default=None, help="状态目录（默认 data/evolution）")
+    e.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
         if args.cmd == "demo":
             return demo(args.llm)
         if args.cmd == "file":
             return file_ingest(args.path, args.llm, not args.no_questions)
+        if args.cmd == "evolve":
+            return evolve(args.action, args.version, args.json, args.base_dir)
         return serve(args.host, args.port)
     except AgentError as exc:
         print(f"错误[{exc.code}]：{exc.message}", file=sys.stderr)

@@ -485,11 +485,49 @@ _FULLWIDTH = str.maketrans("０１２３４５６７８９ＡＢＣＤＥＦＧ�
                            "0123456789abcdefghijklmnopqrstuvwxyz")
 
 
-def _norm_short(s: str) -> str:
+def _norm_short(s: str, extra=()) -> str:
     s = (s or "").lower().translate(_FULLWIDTH)
     for a, b in _SHORT_SYNONYMS:
         s = s.replace(a, b)
+    # 进化策略带来的额外同义词对（只增不改，白名单校验在 evolution/policy.py）
+    for a, b in extra or ():
+        s = s.replace(a, b)
     return _PUNCT.sub("", s)
+
+
+def _policy_extra(policy) -> tuple:
+    try:
+        g = (policy or {}).get("grader") or {}
+        out = []
+        for p in g.get("synonyms_extra") or []:
+            if isinstance(p, (list, tuple)) and len(p) == 2:
+                out.append((str(p[0]), str(p[1])))
+        return tuple(out)
+    except Exception:
+        return ()
+
+
+def _policy_min_ratio(policy) -> float:
+    try:
+        v = float(((policy or {}).get("grader") or {}).get("partial_min_ratio", 0.5))
+    except Exception:
+        v = 0.5
+    return max(0.3, min(0.7, v))
+
+
+def _policy_clause_equiv(policy) -> set:
+    """策略里学到的“整句等价”记忆：{(学生分句, 参考分句)}，均已归一化。"""
+    try:
+        g = (policy or {}).get("grader") or {}
+        pairs = g.get("clause_equivalents") or []
+        extra = _policy_extra(policy)
+        out = set()
+        for p in pairs:
+            if isinstance(p, (list, tuple)) and len(p) == 2:
+                out.add((_norm_short(str(p[0]), extra), _norm_short(str(p[1]), extra)))
+        return out
+    except Exception:
+        return set()
 
 
 def _bigrams(s: str) -> set[str]:
@@ -498,10 +536,10 @@ def _bigrams(s: str) -> set[str]:
     return {s[i:i + 2] for i in range(len(s) - 1)}
 
 
-def _split_clauses(text: str) -> list[str]:
+def _split_clauses(text: str, extra=()) -> list[str]:
     out: list[str] = []
     for seg in _CLAUSE_SPLIT.split(text or ""):
-        c = _norm_short(seg)
+        c = _norm_short(seg, extra)
         if len(c) >= 3 and c not in out:
             out.append(c)
     return out
@@ -511,24 +549,31 @@ def _has_neg(s: str) -> bool:
     return any(ch in s for ch in _NEG_CHARS)
 
 
-def short_answer_coverage(reference: str, student: str) -> tuple[float, int, int, list[str]]:
+def short_answer_coverage(reference: str, student: str, policy=None) -> tuple[float, int, int, list[str]]:
     """简答分句覆盖度：返回 (覆盖比例, 命中分句数, 总分句数, 未命中分句列表)。
 
     把参考答案和学生答案都按标点/并列连词拆成要点分句；对每个参考分句找
-    覆盖度最高的学生分句，二元组重合度 ≥ 0.5 且否定极性一致（两边都有/都没有
-    否定词）记为命中。命中数 == 总分句数判对，命中 ≥1 判部分对。
+    覆盖度最高的学生分句，二元组重合度 ≥ 阈值（默认 0.5，可由策略调整）且否定极性一致
+    （两边都有/都没有否定词）记为命中。命中数 == 总分句数判对，命中 ≥1 判部分对。
     """
-    ref_clauses = _split_clauses(reference)
-    stu_clauses = _split_clauses(student)
+    extra = _policy_extra(policy)
+    min_ratio = _policy_min_ratio(policy)
+    ref_clauses = _split_clauses(reference, extra)
+    stu_clauses = _split_clauses(student, extra)
     if not ref_clauses:
-        stu = _norm_short(student)
-        ok = bool(stu) and stu in _norm_short(reference)
-        return (1.0 if ok else 0.0), (1 if ok else 0), 1, ([] if ok else [_norm_short(reference)])
+        stu = _norm_short(student, extra)
+        ok = bool(stu) and stu in _norm_short(reference, extra)
+        return (1.0 if ok else 0.0), (1 if ok else 0), 1, ([] if ok else [_norm_short(reference, extra)])
     if not stu_clauses:
         return 0.0, 0, len(ref_clauses), list(ref_clauses)
     stu_bgs = [_bigrams(s) for s in stu_clauses]
+    equiv = _policy_clause_equiv(policy)
     hit, missed = 0, []
     for c in ref_clauses:
+        # 学到的整句等价记忆：学生分句与参考分句被确认意思相同，直接算命中
+        if equiv and any((sc, c) in equiv for sc in stu_clauses):
+            hit += 1
+            continue
         cb = _bigrams(c)
         # 参与匹配的学生分句：与参考分句至少共享 2 个二元组且覆盖 ≥25%（避免别的分句的「不」误伤）
         contrib = [i for i, sb in enumerate(stu_bgs)
@@ -538,7 +583,7 @@ def short_answer_coverage(reference: str, student: str) -> tuple[float, int, int
         # 极性检查：参考分句有/无否定词，参与匹配的学生分句也必须一致
         # （防「会改变」顶替「不会改变」、防「不会显示」顶替「负责显示」）
         same_polarity = _has_neg(c) == any(_has_neg(stu_clauses[i]) for i in contrib)
-        if cov >= 0.5 and same_polarity:
+        if cov >= min_ratio and same_polarity:
             hit += 1
         else:
             missed.append(c)
@@ -578,8 +623,12 @@ def keywords_of(answer: str) -> list[str]:
     return uniq[:12]
 
 
-def grade_answer(question: dict, student_answer: str) -> dict:
-    """规则批改：挖空/选择/判断精确比对，简答按要点覆盖率给分。"""
+def grade_answer(question: dict, student_answer: str, policy: dict | None = None) -> dict:
+    """规则批改：挖空/选择/判断精确比对，简答按要点覆盖率给分。
+
+    policy 可选：{"grader": {"synonyms_extra": [[学生用词, 标准用词], ...], "partial_min_ratio": 0.5}}
+    由进化引擎（app/evolution）晋升的策略传入；不传时用默认规则，行为与旧版一致。
+    """
     raw = (student_answer or "").strip()
     qtype = question["type"]
     answer = question["answer"]
@@ -642,7 +691,7 @@ def grade_answer(question: dict, student_answer: str) -> dict:
                 "next_hint": "回看原文原句，再对比一下你选的那项哪里不对。"}
 
     # short：按分句覆盖度（命中全部分句=对；命中至少一个=部分对；否则错）
-    ratio, hit, total, missed = short_answer_coverage(answer, raw)
+    ratio, hit, total, missed = short_answer_coverage(answer, raw, policy=policy)
     if hit == total:
         return {"verdict": "correct", "score": 1.0, "error_type": None,
                 "feedback": f"意思答对了！{question.get('explanation', '')}",

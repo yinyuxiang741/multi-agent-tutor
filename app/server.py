@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .contracts import AgentError
+from .evolution.engine import EvolutionEngine
+from .evolution.policy import PolicyError
 from .orchestrator import MultiLevelAgent
 
 ROOT = Path(__file__).resolve().parent
@@ -19,6 +21,7 @@ STATIC = ROOT / "static"
 
 app = FastAPI(title="多级学习智能体", version="1.0.0")
 agent = MultiLevelAgent()
+evo = EvolutionEngine()
 
 
 @app.exception_handler(AgentError)
@@ -36,6 +39,16 @@ class IngestIn(BaseModel):
 
 class AnswerIn(BaseModel):
     answer: str = Field(default="", max_length=2000)
+
+
+class FeedbackIn(BaseModel):
+    question_id: str = Field(min_length=1, max_length=64)
+    student_answer: str = Field(default="", max_length=2000)
+    verdict: str = Field(default="useful")  # useful | useless | dispute
+
+
+class RollbackIn(BaseModel):
+    version: int
 
 
 # 读上传文件：先按上限+1 读，超出直接拒收，避免把超大文件整个吞进内存
@@ -119,6 +132,50 @@ def run_detail(rid: str):
     if not r:
         raise AgentError("NOT_FOUND", "找不到这次运行记录", 404)
     return r
+
+
+# ---------- 自我迭代：奖励反馈 → 反思 → 评估门 → 晋升/回滚 ----------
+
+@app.get("/api/evolution/status")
+def evolution_status():
+    return evo.status()
+
+
+@app.post("/api/evolution/feedback")
+def evolution_feedback(body: FeedbackIn):
+    """学生对一次批改/讲解的反馈：有用 / 没用 / 这题判错了。"""
+    verdict = body.verdict if body.verdict in ("useful", "useless", "dispute") else None
+    if not verdict:
+        raise AgentError("BAD_REQUEST", "feedback 只能是 useful / useless / dispute", 400)
+    q = agent.store.get_question(body.question_id)
+    if not q:
+        raise AgentError("NOT_FOUND", "找不到这道题", 404)
+    signals = {"quality": 1.0, "efficiency": 1.0,
+               "feedback": 1.0 if verdict == "useful" else 0.0}
+    if verdict == "dispute":
+        signals["correct"] = 0.0
+    payload = {
+        "question_id": q["id"],
+        "question": {k: q.get(k) for k in ("type", "stem", "options", "answer", "quote")},
+        "student_answer": body.student_answer,
+        "dispute": verdict == "dispute",
+    }
+    ep = evo.record_episode("grade", signals=signals, payload=payload)
+    return {"episode": {k: ep[k] for k in ("id", "kind", "reward", "grade", "need_reflect")}}
+
+
+@app.post("/api/evolution/cycle")
+def evolution_cycle():
+    """跑一轮：反思未处理 episode → 生成候选 → 过评估门 → 晋升或拒绝。"""
+    return evo.run_cycle()
+
+
+@app.post("/api/evolution/rollback")
+def evolution_rollback(body: RollbackIn):
+    try:
+        return evo.rollback(body.version)
+    except PolicyError as exc:
+        raise AgentError("BAD_REQUEST", str(exc), 400)
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

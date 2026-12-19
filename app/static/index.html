@@ -115,6 +115,13 @@
       <div id="matList" style="margin-top:10px"><div class="empty">还没有资料</div></div>
     </div>
     <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">自我迭代</h2>
+        <button class="btn sm" id="btnEvo">跑一轮</button>
+      </div>
+      <div id="evoBox" class="muted" style="margin-top:8px;line-height:1.8">加载中…</div>
+    </div>
+    <div class="card">
       <h2>它在干什么</h2>
       <div class="muted" style="line-height:1.9">
         ⓪ 文档解析子智能体：PDF/Word/PPTX/Excel/图片 → 文字<br>
@@ -370,6 +377,13 @@ function renderQuestions(questions) {
   document.querySelectorAll(".act-submit").forEach((b) => b.addEventListener("click", () => submitAnswer(b.dataset.q, b)));
 }
 
+function resultHtml(qid, g) {
+  return `<b>${VERDICT[g.verdict][0]}（得分 ${g.score}${g.error_type ? " · " + esc(g.error_type) : ""}）</b>${esc(g.feedback)}${g.next_hint ? `<div class="muted" style="margin-top:4px">下一步：${esc(g.next_hint)}</div>` : ""}
+    <div class="row" style="margin-top:6px"><span class="muted">这个批改准吗？</span>
+      <button class="btn sm act-fb" data-q="${esc(qid)}" data-v="useful">有用</button>
+      <button class="btn sm act-fb" data-q="${esc(qid)}" data-v="dispute">这题判错了</button></div>`;
+}
+
 async function submitAnswer(qid, btn) {
   const answer = (picks[qid] || "").trim();
   if (!answer) { toast("先写/选一个答案再提交"); return; }
@@ -381,17 +395,52 @@ async function submitAnswer(qid, btn) {
     const box = $(`res-${qid}`);
     box.className = "result " + g.verdict;
     box.style.display = "block";
-    box.innerHTML = `<b>${VERDICT[g.verdict][0]}（得分 ${g.score}${g.error_type ? " · " + esc(g.error_type) : ""}）</b>${esc(g.feedback)}${g.next_hint ? `<div class="muted" style="margin-top:4px">下一步：${esc(g.next_hint)}</div>` : ""}`;
+    box.innerHTML = resultHtml(qid, g);
     current = await api(`/api/materials/${current.material.id}`);
     renderAll();
     // 重新渲染后把刚才的结果显示回去
     const box2 = $(`res-${qid}`);
     if (box2) {
       box2.className = "result " + g.verdict; box2.style.display = "block";
-      box2.innerHTML = `<b>${VERDICT[g.verdict][0]}（得分 ${g.score}${g.error_type ? " · " + esc(g.error_type) : ""}）</b>${esc(g.feedback)}${g.next_hint ? `<div class="muted" style="margin-top:4px">下一步：${esc(g.next_hint)}</div>` : ""}`;
+      box2.innerHTML = resultHtml(qid, g);
     }
   } catch (e) { toast("提交失败：" + e.message); btn.disabled = false; }
 }
+
+// 学生对批改的反馈：有用 / 判错了 → 记一条奖励 episode，供「跑一轮」反思迭代
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest(".act-fb");
+  if (!b) return;
+  const qid = b.dataset.q, verdict = b.dataset.v;
+  b.disabled = true;
+  try {
+    const r = await api("/api/evolution/feedback", { method: "POST", body: JSON.stringify({ question_id: qid, student_answer: picks[qid] || "", verdict }) });
+    toast(`已记录（奖励 ${r.episode.reward}）${verdict === "dispute" ? "，点「跑一轮」让批改器学一下" : ""}`);
+    loadEvo();
+  } catch (e) { toast("反馈失败：" + e.message); b.disabled = false; }
+});
+
+async function loadEvo() {
+  try {
+    const s = await api("/api/evolution/status");
+    const open = s.lessons ? s.lessons.open : 0;
+    const lc = s.last_cycle;
+    $("evoBox").innerHTML = `策略 <b>v${s.version}</b>（历史 ${s.versions.join("/")}）<br>
+      奖励记录 ${s.episodes} 条 · 平均 ${s.avg_reward == null ? "—" : s.avg_reward}<br>
+      待处理教训 <b>${open}</b> 条${lc ? ` · 上轮晋升 ${lc.promoted.length} / 拒绝 ${lc.rejected.length}` : ""}`;
+  } catch (e) { $("evoBox").textContent = "状态读取失败：" + e.message; }
+}
+
+$("btnEvo").addEventListener("click", async () => {
+  const btn = $("btnEvo"); btn.disabled = true; btn.textContent = "迭代中…";
+  try {
+    const r = await api("/api/evolution/cycle", { method: "POST" });
+    const p = r.iterate.promoted.length, x = r.iterate.rejected.length;
+    toast(p ? `晋升到 v${r.version}：${p} 项改进通过评估门` : (x ? `试了 ${x} 个候选，评估门没放行` : "没有新教训，跳过"));
+    loadEvo();
+  } catch (e) { toast("迭代失败：" + e.message); }
+  btn.disabled = false; btn.textContent = "跑一轮";
+});
 
 function renderPlan(plan) {
   $("planList").innerHTML = (plan || []).map((s) => `
@@ -490,6 +539,7 @@ $("btnClearFilter").addEventListener("click", () => { filterKp = null; renderQue
 (async function init() {
   await health();
   await loadMaterials();
+  loadEvo();
   setInterval(health, 15000);
 })();
 </script>

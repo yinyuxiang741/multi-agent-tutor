@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .. import offline_nlp as off
 from ..contracts import AgentError, validate_grade
+from ..evolution.policy import load_policy
 from ..llm import LLMUnavailable
 from .base import Trace, timer
 
@@ -19,7 +20,12 @@ SYSTEM = """你是「批改子智能体」，面对的是正在学习的学生�
 
 
 def run(question: dict, student_answer: str, llm, trace: Trace | None = None) -> dict:
-    rule = off.grade_answer(question, student_answer)
+    # 读当前生效的进化策略（同义词对 / 部分对阈值）；没有策略文件时就是默认规则
+    try:
+        policy = load_policy()
+    except Exception:
+        policy = None
+    rule = off.grade_answer(question, student_answer, policy=policy)
     objective = question["type"] in {"cloze", "choice", "judge"}
 
     if llm.online:
