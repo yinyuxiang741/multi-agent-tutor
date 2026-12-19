@@ -125,7 +125,7 @@ multi-agent-tutor/
 ## 七、评估与信度（evals/）
 
 - **固定尺子** `evals/audit_probe.py`：pingfen-yyx 模式 B 六维框架质量探针（架构对齐 0.20 / 评价可解释 0.25 / 运行稳定 0.15 / 可扩展 0.15 / 可审计 0.10 / 信度自证 0.15）。`python evals/audit_probe.py` 输出评分卡 + 自洽门控 + 加权总分。
-  - 2026-12-19 首次审计 **7.25/10**（FAIL，信度自证 0 档）→ D6 完成后 **8.75/10**（WARN）→ D4 注册表 + D5 git/CI 后 **10.00/10**（PASS，六维全 2 档）。注：这是探针判结构性特征的**自评**，不是第三方评测；CI 已写 `.github/workflows/ci.yml`，但仓库尚无远端，尚未在 GitHub 上实际跑过。
+  - 2026-12-19 首次审计 **7.25/10**（FAIL，信度自证 0 档）→ D6 完成后 **8.75/10**（WARN）→ D4 注册表 + D5 git/CI 后 **10.00/10**（PASS，六维全 2 档）。注：这是探针判结构性特征的**自评**，不是第三方评测；`.github/workflows/ci.yml` 已在 GitHub Actions 实跑通过（run `50443792149`，Python 3.11 / ubuntu-latest：54 项单测 + 校准门禁 + 审计探针全绿），仓库地址 https://github.com/yinyuxiang741/multi-agent-tutor 。
 - **批改 Golden Set** `evals/grading_golden_set.json`：60 条（四类题型；48 条基础 + 12 条难例：否定反转 / 同义改写 / 关键词堆砌 / 模糊选择），金标口径见 `evals/grading_rubric.md`。
 - **留出集** `evals/grading_holdout.json`：15 条，批改器改完后一次性写就、只跑一次，不参与调参。
 - **校准** `python evals/calibrate_grading.py`：规则批改器 vs 金标 加权 κ / Gwet AC1 / 一致率 / 天花板 / 门禁（N≥30 且 κ≥0.75），写 `evals/grading_calibration.json`。
