@@ -33,6 +33,9 @@ class MultiLevelAgent:
     def __init__(self, db_path: str | Path | None = None, llm: LLMClient | None = None):
         self.store = Store(db_path or DEFAULT_DB)
         self.llm = llm or LLMClient()
+        # 全局日调用配额统一落库记账（课程二「限制调用次数、耗时及预算」）
+        if hasattr(self.llm, "set_ledger"):
+            self.llm.set_ledger(self.store)
 
     # ---------- 内部工具 ----------
     @staticmethod

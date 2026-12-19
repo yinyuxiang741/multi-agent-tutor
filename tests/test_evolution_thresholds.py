@@ -95,6 +95,42 @@ class ThresholdGateTests(unittest.TestCase):
         self.assertEqual(res["holdout"]["kappa"], 0.8611)
         self.assertTrue(res["holdout"]["pass"])
 
+    def test_safety_threshold_blocks_candidate(self):
+        """课程四「质量、成本、延迟及安全阈值」：安全是独立的一条硬上限。"""
+        limits = gate.threshold_limits()
+        self.assertEqual(limits["max_hard_violations"], gate.MAX_HARD_VIOLATIONS)
+        res = self._run(metrics_override={"hard_violations": gate.MAX_HARD_VIOLATIONS + 1})
+        self.assertFalse(res["accepted"])
+        self.assertFalse(res["thresholds"]["pass"])
+        self.assertTrue(any("安全阈值超限" in r for r in res["reasons"]))
+        self.assertEqual(res["thresholds"]["metrics"]["hard_violations"], 1)
+
+    def test_safety_threshold_is_linked_to_auditor_review(self):
+        """安全输入取自 L2.5 auditor 的真实 review，不靠手填数字。"""
+        from app import auditor
+        bad = auditor.review({"kind": "questions", "source": SAMPLE,
+                              "items": [{"quote": "这句原文里根本没有，是伪造的引文。"}],
+                              "output": "交付摘要", "origin": "offline"})
+        self.assertEqual(bad["verdict"], "fail")
+        self.assertGreater(bad["hard_count"], 0)
+        res = self._run(audit_review=bad)
+        self.assertFalse(res["accepted"])
+        self.assertEqual(res["thresholds"]["metrics"]["hard_violations"], bad["hard_count"])
+        self.assertTrue(any("安全阈值超限" in r for r in res["reasons"]))
+        # 审核通过时不额外拒绝，κ 口径不变
+        good = auditor.review({"kind": "questions", "source": "开始运行",
+                               "items": [{"type": "short", "stem": "s", "options": [],
+                                          "answer": "开始运行", "quote": "开始运行",
+                                          "explanation": "见原文"}],
+                               "output": "交付摘要", "origin": "offline"})
+        self.assertEqual(good["hard_count"], 0)
+        ok = self._run(audit_review=good)
+        self.assertTrue(ok["accepted"], ok["reasons"])
+        self.assertEqual(ok["holdout"]["kappa"], 0.8611)
+
+
+SAMPLE = "开始运行"
+
 
 class ThresholdEngineTests(unittest.TestCase):
     def _engine(self, tmp: Path) -> EvolutionEngine:

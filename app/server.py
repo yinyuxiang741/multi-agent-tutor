@@ -16,6 +16,7 @@ from .agents import get_agent
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
 from .evolution.policy import PolicyError
+from .llm import LLMQuotaExceeded
 from .orchestrator import MultiLevelAgent
 
 ROOT = Path(__file__).resolve().parent
@@ -30,6 +31,14 @@ evo = EvolutionEngine()
 async def _agent_error(_: Request, exc: AgentError):
     return JSONResponse(status_code=exc.status,
                         content={"detail": exc.message, "error_code": exc.code})
+
+
+@app.exception_handler(LLMQuotaExceeded)
+async def _quota_error(_: Request, exc: LLMQuotaExceeded):
+    """日调用配额用尽：真实 429，不降级、不静默转成 200。"""
+    return JSONResponse(status_code=429,
+                        content={"detail": str(exc), "error_code": exc.error_code,
+                                 "day": exc.day, "used": exc.used, "limit": exc.limit})
 
 
 class IngestIn(BaseModel):
@@ -135,6 +144,12 @@ def index():
 @app.get("/api/health")
 def health():
     return agent.health()
+
+
+@app.get("/api/llm/quota")
+def llm_quota():
+    """全局调用配额可观察：日 / 已用 / 上限 / 剩余 / 单次耗时上限。"""
+    return agent.llm.usage()
 
 
 @app.get("/api/materials")

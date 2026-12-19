@@ -161,7 +161,8 @@ class EvolutionEngine:
             return []
         return gate_mod.load_holdout(self.holdout)
 
-    def iterate(self, max_candidates: int = MAX_CANDIDATES) -> dict:
+    def iterate(self, max_candidates: int = MAX_CANDIDATES,
+                audit_review: dict | None = None) -> dict:
         items = self._items()
         if not items:
             return {"tested": 0, "promoted": [], "rejected": [], "note": "没有 Golden Set，跳过迭代"}
@@ -180,7 +181,8 @@ class EvolutionEngine:
                 rejected.append({"key": les["key"], "reason": str(exc)})
                 continue
             res = gate_mod.evaluate_candidate(cand, base, items, target_case=les.get("target_case"),
-                                              holdout_items=self._holdout_items())
+                                              holdout_items=self._holdout_items(),
+                                              audit_review=audit_review)
             row = {"ts": _now(), "lesson": les["key"], "action": les["action"], "candidate": cand,
                    "gate": res, "holdout": res.get("holdout"),
                    "thresholds": res.get("thresholds"),
@@ -217,9 +219,9 @@ class EvolutionEngine:
         self._save()
         return {"tested": len(promoted) + len(rejected), "promoted": promoted, "rejected": rejected}
 
-    def run_cycle(self) -> dict:
+    def run_cycle(self, audit_review: dict | None = None) -> dict:
         r = self.reflect()
-        it = self.iterate()
+        it = self.iterate(audit_review=audit_review)
         return {"reflect": r, "iterate": it, "version": self.state["current_version"],
                 "policy": self.current_policy()}
 

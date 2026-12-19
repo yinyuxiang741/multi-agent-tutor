@@ -4,6 +4,9 @@
   一旦失败会在本次进程内记住（60 秒后再试），避免每个子任务都白等一次超时。
 - mode=offline：完全不联网，只用离线规则（测试与演示）。
 - mode=http：强制走模型，失败就抛错（不降级）。
+- 全局配额（课程二「限制调用次数、耗时及预算」）：每次真实模型调用写 model_calls 表，
+  按本地日计数；达到 MULTIAGENT_DAILY_CALL_LIMIT 抛 LLMQuotaExceeded，由 HTTP 层返回真实 429，
+  **不降级、不静默吞掉**。耗时上限为 self.timeout（默认 25s），预算上限为 max_cost_units（见评估门）。
 """
 from __future__ import annotations
 
@@ -14,15 +17,42 @@ import time
 import urllib.error
 import urllib.request
 
+DAILY_CALL_LIMIT = 300
+
 
 class LLMUnavailable(Exception):
     """模型不可用：调用方应降级并标注 degraded。"""
 
 
+class LLMQuotaExceeded(Exception):
+    """日调用配额用尽：不降级、不静默吞掉，由 HTTP 层返回真实 429。"""
+
+    error_code = "DAILY_CALL_LIMIT"
+
+    def __init__(self, day: str, used: int, limit: int):
+        self.day, self.used, self.limit = day, used, limit
+        super().__init__(f"今日模型调用已达上限：{used}/{limit} 次（{day}），"
+                         "请明天再试或调高 MULTIAGENT_DAILY_CALL_LIMIT")
+
+
+class _MemoryLedger:
+    """无 store 时的进程内兜底记账（CLI / 独立客户端）；服务端一律用 SQLite ledger。"""
+
+    def __init__(self):
+        self.rows: list[tuple[str, str]] = []
+
+    def count_model_calls(self, day: str) -> int:
+        return sum(1 for d, _ in self.rows if d == day)
+
+    def record_model_call(self, day: str, kind: str = "chat") -> str:
+        self.rows.append((day, kind))
+        return f"mc_mem_{len(self.rows)}"
+
+
 class LLMClient:
     def __init__(self, mode: str | None = None, url: str | None = None,
                  api_key: str | None = None, model: str | None = None,
-                 timeout: float | None = None):
+                 timeout: float | None = None, ledger=None, daily_limit: int | None = None):
         self.mode = (mode or os.environ.get("MULTIAGENT_LLM_MODE", "auto")).lower()
         if self.mode not in {"auto", "http", "offline"}:
             raise ValueError("MULTIAGENT_LLM_MODE 只能是 auto / http / offline")
@@ -30,8 +60,34 @@ class LLMClient:
         self.api_key = api_key if api_key is not None else os.environ.get("MULTIAGENT_LLM_KEY", "")
         self.model = model or os.environ.get("MULTIAGENT_LLM_MODEL", "auto")
         self.timeout = float(timeout if timeout is not None else os.environ.get("MULTIAGENT_LLM_TIMEOUT", "25"))
+        # ledger 只需实现 count_model_calls(day) / record_model_call(day, kind)
+        self.ledger = ledger if ledger is not None else _MemoryLedger()
+        self.daily_limit = max(0, int(daily_limit if daily_limit is not None
+                                      else os.environ.get("MULTIAGENT_DAILY_CALL_LIMIT", DAILY_CALL_LIMIT)))
         self._down_until = 0.0
         self._last_error = ""
+
+    def set_ledger(self, ledger) -> None:
+        """由 L1 编排器注入 SQLite ledger，让配额跨请求、跨进程可查。"""
+        self.ledger = ledger
+
+    def usage(self) -> dict:
+        """配额可观察：日 / 已用 / 上限 / 剩余 / 单次耗时上限，全部由代码算。"""
+        day = time.strftime("%Y-%m-%d")
+        used = self.ledger.count_model_calls(day)
+        return {"day": day, "used": used, "limit": self.daily_limit,
+                "remaining": max(0, self.daily_limit - used),
+                "timeout_s": self.timeout, "ledger": type(self.ledger).__name__}
+
+    def _consume_quota(self) -> None:
+        """真实调用前检查并记账；offline 不联网也不占配额。"""
+        if self.mode == "offline":
+            return
+        day = time.strftime("%Y-%m-%d")
+        used = self.ledger.count_model_calls(day)
+        if used >= self.daily_limit:
+            raise LLMQuotaExceeded(day, used, self.daily_limit)
+        self.ledger.record_model_call(day, "chat")
 
     @property
     def online(self) -> bool:
@@ -53,6 +109,7 @@ class LLMClient:
         })
 
     def _request(self, payload: dict) -> str:
+        self._consume_quota()  # 超限抛 LLMQuotaExceeded（429），不降级
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
@@ -85,6 +142,8 @@ class LLMClient:
         try:
             return self._request({"model": self.model, "stream": False,
                                   "temperature": temperature, "messages": messages})
+        except LLMQuotaExceeded:
+            raise  # 配额是硬闸门，不降级、不熔断
         except LLMUnavailable as exc:
             self._last_error = str(exc)
             if self.mode == "auto":
@@ -100,6 +159,8 @@ class LLMClient:
         try:
             content = self._post(system, user)
             return _extract_json(content)
+        except LLMQuotaExceeded:
+            raise  # 配额是硬闸门，不降级、不熔断
         except LLMUnavailable as exc:
             self._last_error = str(exc)
             if self.mode == "auto":
@@ -129,7 +190,8 @@ class LLMClient:
 
     def health(self) -> dict:
         return {"mode": self.mode, "online": self.probe(), "url": self.url,
-                "model": self.model, "last_error": self._last_error}
+                "model": self.model, "last_error": self._last_error,
+                "quota": self.usage()}
 
 
 def _extract_json(text: str):

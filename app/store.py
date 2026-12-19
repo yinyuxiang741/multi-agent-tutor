@@ -98,6 +98,12 @@ CREATE TABLE IF NOT EXISTS approvals(
   decision TEXT NOT NULL, actor TEXT NOT NULL DEFAULT 'student',
   note TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_appr_task ON approvals(task_id, created_at);
+
+-- 全局调用配额（课程二「限制调用次数、耗时及预算」）：每次真实模型调用一条，按本地日计数
+CREATE TABLE IF NOT EXISTS model_calls(
+  id TEXT PRIMARY KEY, day TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'chat',
+  created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_model_calls_day ON model_calls(day);
 """
 
 
@@ -432,6 +438,20 @@ class Store:
     def delete_note(self, nid: str) -> bool:
         with self._conn() as con:
             return con.execute("DELETE FROM notes WHERE id=?", (nid,)).rowcount > 0
+
+    # ---- model_calls（全局日调用配额记账） ----
+    def count_model_calls(self, day: str) -> int:
+        """按本地日统计真实模型调用次数；配额判定用代码算，不交给模型回忆。"""
+        with self._conn() as con:
+            return int(con.execute("SELECT COUNT(*) FROM model_calls WHERE day=?", (day,)).fetchone()[0])
+
+    def record_model_call(self, day: str, kind: str = "chat") -> str:
+        """发起调用前记一条；失败调用也计数，防止降级路径无限重试。"""
+        cid = _id("mc")
+        with self._conn() as con:
+            con.execute("INSERT INTO model_calls(id,day,kind,created_at) VALUES(?,?,?,?)",
+                        (cid, day, kind, time.time()))
+        return cid
 
     # ---- runs ----
     def add_run(self, kind: str, material_id: str | None, mode: str, degraded: bool, steps: list[dict]) -> str:

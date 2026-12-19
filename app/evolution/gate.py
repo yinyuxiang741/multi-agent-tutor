@@ -6,7 +6,8 @@
   3. Golden Set 正确数不低于基线，且加权 κ ≥ 0.75；
   4. 没有目标题时，必须至少多对 1 题（没有提升就不改）；
   5. 传入 holdout_items 时，留出集零回退、正确数不降、κ ≥ 0.75；
-  6. 成本 / 延迟 / 调用次数阈值：一次候选评测的代码计数不超上限。
+  6. 成本 / 延迟 / 调用次数阈值：一次候选评测的代码计数不超上限；
+  7. 安全阈值：与 L2.5 auditor 的 review 结果联动，硬违规数不得超过上限。
 
 **独立评测边界**：holdout_items 只在本评估门里被读取，反思模块（reflect.py）与
 候选生成（policy.apply_action）都拿不到它——课程「不向改进模块开放的保留测试」。
@@ -31,14 +32,16 @@ MIN_KAPPA = 0.75
 MAX_CALLS = 200          # 150 + 50 余量：候选不得让评测规模膨胀
 MAX_LATENCY_MS = 1000    # SLA 上限，含慢速 CI 余量；实测约 2.8ms
 MAX_COST_UNITS = 0.0     # 规则批改零模型调用，不许引入付费调用
+MAX_HARD_VIOLATIONS = 0  # 安全阈值：候选评测期间 auditor 硬违规数上限
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_HOLDOUT = ROOT / "evals" / "grading_holdout.json"
 
 
 def threshold_limits() -> dict:
-    """评估门的三项硬上限，供状态接口与文档读取，避免两处各写一份。"""
+    """评估门的四项硬上限，供状态接口与文档读取，避免两处各写一份。"""
     return {"max_calls": MAX_CALLS, "max_latency_ms": MAX_LATENCY_MS,
-            "max_cost_units": MAX_COST_UNITS, "min_kappa": MIN_KAPPA}
+            "max_cost_units": MAX_COST_UNITS, "min_kappa": MIN_KAPPA,
+            "max_hard_violations": MAX_HARD_VIOLATIONS}
 
 
 def load_golden(path: str | Path) -> list[dict]:
@@ -110,7 +113,9 @@ def evaluate_policy(policy: dict, items: list[dict], counter: list | None = None
 def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
                        target_case: dict | None = None, min_kappa: float = MIN_KAPPA,
                        holdout_items: list[dict] | None = None,
-                       metrics_override: dict | None = None) -> dict:
+                       metrics_override: dict | None = None,
+                       audit_review: dict | None = None) -> dict:
+    """audit_review 为 L2.5 auditor 的 review 结果（含 hard_count），提供安全阈值输入。"""
     t0 = time.perf_counter()
     counter = [0]
     candidate = validate_policy(candidate)
@@ -167,9 +172,11 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
         }
 
     # 成本 / 延迟 / 调用次数：代码计数与计时，阈值超标即拒绝（课程四「设置质量、成本、延迟及安全阈值」）
+    hard_count = int((audit_review or {}).get("hard_count", 0) or 0)
     metrics = {"calls": counter[0],
                "latency_ms": round((time.perf_counter() - t0) * 1000, 3),
-               "model_calls": 0, "cost_units": 0.0}
+               "model_calls": 0, "cost_units": 0.0,
+               "hard_violations": hard_count}
     if metrics_override:
         metrics.update({k: v for k, v in metrics_override.items() if k in metrics})
     limits = threshold_limits()
@@ -180,10 +187,14 @@ def evaluate_candidate(candidate: dict, baseline: dict, items: list[dict],
         violations.append(f"延迟超限：{metrics['latency_ms']}ms > {limits['max_latency_ms']}ms")
     if metrics["cost_units"] > limits["max_cost_units"]:
         violations.append(f"成本超限：{metrics['cost_units']} > {limits['max_cost_units']}")
+    if metrics["hard_violations"] > limits["max_hard_violations"]:
+        violations.append(f"安全阈值超限：审核层硬违规 {metrics['hard_violations']} 项 > "
+                          f"{limits['max_hard_violations']}")
     reasons.extend(violations)
     thresholds = {"limits": limits, "metrics": metrics, "violations": violations,
                   "pass": not violations,
-                  "note": "规则批改不调模型，cost_units 恒为 0；metrics_override 仅供测试注入"}
+                  "note": "规则批改不调模型，cost_units 恒为 0；hard_violations 取自 auditor.review 的 "
+                          "hard_count；metrics_override 仅供测试注入"}
 
     return {
         "accepted": not reasons,

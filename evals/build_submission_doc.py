@@ -214,7 +214,7 @@ def main() -> int:
     add("环境变量：`MULTIAGENT_LLM_MODE=auto|http|offline`、`MULTIAGENT_LLM_URL`"
         "（默认 `http://127.0.0.1:11435/v1/chat/completions`）、`MULTIAGENT_LLM_TIMEOUT`（25s）、"
         "`MULTIAGENT_SANDBOX_{TIMEOUT,CPU,MEM_MB,DIR}`、`MULTIAGENT_EVOLUTION_DIR`、"
-        "`MULTIAGENT_EVOLUTION_HOLDOUT`。")
+        "`MULTIAGENT_EVOLUTION_HOLDOUT`、`MULTIAGENT_DAILY_CALL_LIMIT`（默认 300 次/日）。")
     add("**清理**：`POST /api/sandbox/reset` 清理重建作业目录；`data/sandbox/jobs/` 用完即删；"
         "`evals/` 报告可由脚本复跑覆盖；无真实密钥写进本文档。")
     if ce:
@@ -306,6 +306,25 @@ def main() -> int:
     add("| 异常处理 | L1 | `exception` | `retry` 或按 issues 定向返工（补解析/重置引文/标 origin） | 回到 `executing` 且重试 ≤2 | `takeover`/`abort` 标人工接管 |")
     add("| 交付 | L1 → 学生 | 审核 `pass` | `delivered` + 交付摘要 + 指纹 | 审核 pass 且指纹一致 | 改内容即批准失效，409 |")
     add("| 关闭 | 学生（批准闸门） | `approve` 后 `close` | 写 `approvals` + 同状态事件 | 已批准且 `content_hash` 未变 | 关闭态非法动作 409 |")
+    add("")
+    add("**协作机制四项限制**（课程二「限制调用次数、耗时及预算」，含质量/返工/停止）：")
+    add("")
+    add("| 限制 | 实现与判定 | 超限去向 |")
+    add("|---|---|---|")
+    add("| 调用次数 | `app/llm.py` 的 `DAILY_CALL_LIMIT=300`（`MULTIAGENT_DAILY_CALL_LIMIT` 可覆盖）；"
+        "每次真实模型调用按本地日写 `model_calls` 表，配额由代码计数，失败调用也计数；"
+        "`GET /api/llm/quota` 可观察 | 抛 `LLMQuotaExceeded` → HTTP 真实 **429** + "
+        "`error_code=DAILY_CALL_LIMIT`，不降级、不静默转离线 |")
+    add("| 耗时 | 单次模型 `MULTIAGENT_LLM_TIMEOUT=25s`、任务 `taskflow.timeout_s=60s`、"
+        "沙箱墙钟 120s / CPU 60s；评估门 `max_latency_ms=1000` | 任务转 `exception`、"
+        "沙箱 `SANDBOX_TIMEOUT` 强杀、候选被拒并写明原因 |")
+    add("| 预算 | 评估门 `max_cost_units=0`（规则批改零模型调用、不引入付费调用）+ `max_calls=200`"
+        "（一次候选评测）；`model_calls` 记账使费用可核，不虚构单价 | 超标即拒绝，原因写入 `history` |")
+    add("| 质量 / 返工 / 停止 | `auditor` 8 检查项、`MAX_RETRY=2`、`pass/rework/fail` 判定 | "
+        "`takeover`/`abort` 标人工接管，事件入 `taskflow_events` |")
+    add("")
+    add("专项测试 `tests/test_llm_quota.py` 9 项：按日计数、超限不再发起网络请求、429 真实状态码、"
+        "子智能体不把配额异常降级吞掉、编排器注入 SQLite ledger、offline 不占配额。")
     add("")
     add("## 五、Sandbox 配置与测试证据")
     add("")
