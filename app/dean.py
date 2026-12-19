@@ -332,6 +332,9 @@ def generate_skill(store, material_id: str, subject: str = "", overwrite: bool =
     text = material.get("text") or ""
     cue = []
     for s in _sentences(text):
+        # 表头/表行（「关键字 | 作用」）和过短的碎片不算概念断点
+        if "|" in s or "\t" in s or len(s.strip()) < 10:
+            continue
         if CUE_RE.search(s) and s not in cue:
             cue.append(s[:100])
         if len(cue) >= 8:
