@@ -174,7 +174,7 @@ class PlatformHttpTest(DeanTestBase):
         try:
             c = TestClient(server.app)
             self.assertEqual(c.get("/").status_code, 200)
-            self.assertIn("学科技能", c.get("/").text)
+            self.assertIn("学科技能", c.get("/tutor").text)
             self.assertEqual(c.get("/api/platform/overview").status_code, 200)
             r = c.post("/api/skills/generate", json={"material_id": self.mid, "subject": "Python"})
             self.assertEqual(r.status_code, 200, r.text)

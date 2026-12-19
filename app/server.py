@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import dean
+from . import unified
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
 from .evolution.policy import PolicyError
@@ -73,8 +74,9 @@ async def _read_upload(file: UploadFile) -> bytes:
     return data
 
 
-@app.get("/")
+@app.get("/tutor")
 def index():
+    """原测评工坊页面（统一门户在 `/`，由 unified.install 注册）。"""
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
 
 
@@ -222,3 +224,6 @@ def assistant_ask(body: AskIn):
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
+
+# 统一门户：`/` 门户、`/tutor` 测评工坊、`/learn/` 学习台（8000 反代）、`/api/unified/*`
+unified.install(app, agent, evo)
