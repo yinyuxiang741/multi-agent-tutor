@@ -10,6 +10,7 @@ import re
 DIM_TYPES = ("cloze", "choice", "short", "judge")
 VERDICTS = ("correct", "partial", "wrong")
 DIFFICULTY = (1, 2, 3)
+MAX_TEXT_CHARS = 1_000_000  # 单份资料文字上限（100 万字符）
 
 
 class AgentError(Exception):
@@ -40,8 +41,9 @@ def clean_text(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         raise AgentError("INVALID_INPUT", "资料内容为空")
-    if len(text) > 200_000:
-        raise AgentError("INVALID_INPUT", "资料过长（上限 20 万字符），请分段上传")
+    if len(text) > MAX_TEXT_CHARS:
+        raise AgentError("INVALID_INPUT",
+                         f"资料过长（上限 {MAX_TEXT_CHARS:,} 字符），请分段上传")
     return text
 
 

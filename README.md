@@ -35,7 +35,7 @@ L3 工具与契约  contracts.py（校验/错误码）· offline_nlp.py（离线
 | 图片（png/jpg/webp/bmp/tif） | rapidocr_onnxruntime 本地 OCR | 离线模型，1–2 秒/张；识别结果可在文本框里改 |
 | CSV/TSV、TXT、Markdown、HTML | 自动编码识别 + 分隔符嗅探 / 去标签 | HTML 会丢掉 script/style |
 
-- 单文件上限 **25MB**，抽出的文字仍受 20 万字上限约束；
+- 单文件上限 **25MB**，抽出的文字上限 **100 万字符**（1,000,000，`app/contracts.py` 的 `MAX_TEXT_CHARS`）；
 - 文档内嵌图片最多 OCR **8 张**（正文很短时更宽松，正文长时只挑 3 张），超出的会提示「未识别」；
 - 工作台里插入文件后**先把文字填进文本框**，你可以改错字再点「拆解知识点并出题」，资料会记住来源（类型/文件名/解析摘要）。
 
