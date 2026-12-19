@@ -106,8 +106,8 @@ multi-agent-tutor/
 │   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表 + PERMISSIONS 权限声明）
 │   └── static/index.html   单页工作台（十个视图）
 ├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox / test_taskflow（186 项）
-├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比脚本
-├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
+├── evals/                  审计探针 + 批改 Golden Set / 留出集 / 校准 + 固定测试与基线对比 + POSIX 沙箱探针校验
+├── .github/workflows/      ci.yml（test job：单测 + 校准门禁 + 审计探针；sandbox-posix job：隔离三测 + 基线脚本 + rlimit 断言）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
 └── data/                   运行数据库（自动生成，不入库）
 ```
@@ -382,5 +382,24 @@ python evals/baseline_compare.py
 正常输入下两臂产物同源、质量指标全部 100%（**天花板效应**），该口径给不出有区分度的质量结论，因此脚本额外做了扰动测试：给两臂注入同一种缺陷（把第 1 题引文改成原文里不存在的句子），用同一个 `auditor.review` 判。A 臂带缺陷直接交付、拦截率 0%；B 臂 `fail → reject → takeover`、不交付、拦截率 100%。差异只来自治理层闸门。
 
 **边界（如实写）**：脚本基线与系统底层出题器同源（都是 `app/offline_nlp.py`），因此对比的是「L1 状态机 + L2.5 审核层 + 沙箱治理层带来的收益与成本」，**不是不同模型之间的优劣**；不宣称「质量优于基线」。本脚本为自评，不是第三方评测；`killed` 字段特指墙钟超时强杀，资源超限由系统限额终止（`status=resource`），两者都是「任务被终止」。数字可复跑复算，最终以老师/助教复核为准。
+
+## 十四、Linux CI 复跑与跨平台验证
+
+`ci.yml` 现有两个 job（均 ubuntu-latest / Python 3.11）：
+
+- `test`：186 项单测 + 校准门禁 + 审计探针。
+- `sandbox-posix`：隔离三测（`tests/test_sandbox.py` 21 项）→ `evals/baseline_compare.py`（含 T4 五类沙箱探针）→ `evals/sandbox_posix_check.py`（POSIX rlimit 专属断言），并把四份报告上传为 artifact。
+
+`evals/sandbox_posix_check.py` 逐条断言五个探针的错误码 / `killed` / `cleaned` / `platform`，另验证 `RLIMIT_CPU`（忙循环被 CPU 限额终止）、`RLIMIT_AS`、rlimit 下解析可用、凭据不继承、`os.killpg` 进程组强杀；非 POSIX 打印 SKIP，报告落在 `evals/sandbox_posix_report.json`（CI 生成，已忽略）。
+
+**首次 Linux 运行（run `50460797125`）暴露三处跨平台差异，修复后 run `50461385702` 两个 job 全绿**（186 项单测、21 项隔离测、基线脚本、rlimit 断言、校准门禁、审计探针）：
+
+1. 工具代理在 POSIX 上把 Windows 风格路径 `..\secret.txt`、`C:\Windows\win.ini` 当成普通文件名，返回普通 `error` 而非 `PATH_BLOCKED` → `_safe_join` 显式拒绝反斜杠与盘符形式（作业目录内文件名由 `_safe_filename` 生成，本就不含反斜杠）。
+2. Linux 的 `mimetypes` 初始化会读 `/etc/mime.types`，xlsx 解析曾被审计钩子误判越界 → 钩子安装前先 `mimetypes.init()`，**不为系统文件放宽只读白名单**。
+3. `sandbox_posix_check.py` 漏 `import tempfile`（Windows 走 SKIP 分支没跑到）；内存超限探针在 POSIX 下有 `resource` / `killed` 两种等价终止形态，期望改为集合并在 `notes` 里注明理由。
+
+**Linux 侧实测结论**：五类探针与 Windows 语义一致（`PATH_BLOCKED` / `COMMAND_BLOCKED` / `NETWORK_BLOCKED` / `SANDBOX_TIMEOUT`（killed，exit -9）/ `RESOURCE_EXCEEDED`）；`RLIMIT_CPU` 在 1001ms 终止、`RLIMIT_AS` 触发 `RESOURCE_EXCEEDED`；rlimit 下解析正常、凭据未继承。`baseline_compare.py` 在 Linux 上同样跑通 4 例固定测试与两臂基线，具体数字以该次 run 的 artifact / `baseline_report.json` 为准，不写死在文档里。
+
+**边界（如实写）**：验证的是「受限子进程 + 系统限额 + 行为审计钩子」这套实现的 POSIX 分支正确性；Job Object 与 rlimit 不是同一种机制，本验证**不把它等同于容器级隔离**。
 
 
