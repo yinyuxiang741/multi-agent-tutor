@@ -218,6 +218,8 @@ multi-agent-tutor/
 | 知序学习台 | 只认计时器的学习计时 | `study_agent`、`/api/fused/study/*` |
 | 知序学习台 | 待办清单 | `task_agent`、`/api/fused/tasks*` |
 | 知序学习台 | 学习随记 | `note_agent`、`/api/fused/notes*` |
+| 知序学习台 | **知识点 · 每节一条自己的对话**：每节一张卡（核心概念 + 书上原文 + 轮数），展开就直接就这一节提问；历史落库，刷新/重启还在 | `app/kp_chat.py`、`/api/fused/kps*`、`kp_chat` 表 |
+| 知序学习台 | **对话卡放大 / 恢复**：卡头右侧「⤢ 放大」把整张卡搬进全屏层（对话/输入框/历史原样带着走），「⤡ 恢复」/ 遮罩 / Esc 放回列表原位 | `#kp-zoom`、`kpZoomToggle/kpZoomClose` |
 | 知序学习台 | 暖白纸感 + 深林绿 + 左侧导航 + 「今天」式布局（前端外观） | `app/static/index.html` 整页重写 |
 | 多级学习智能体（原 8765） | 全部教学链：解析（含乱码 OCR）→ 拆解 → 出题 → 批改 → 规划 → 讲解；学科技能生成；学科助手四模式；专家团；自我迭代引擎与质量门 | 原有 6 个子智能体 + `dean` / `evolution` 不动 |
 
@@ -225,20 +227,27 @@ multi-agent-tutor/
 
 - 门户页、`unified.py` 反向代理、`/learn/` 入口（拼接感来源）。
 - 8000 那套 5272 行单体 `app.py` + 3040 行 `app.js` 的巨石架构与第二套数据库（不再运行；代码和数据原样留作备份）。
-- 8000 独有的「锁定教材 115 条课程进度 / 看教材 / 两列对照 / 多技能长对话」没有并进来——它们和 8765 的资料解析重复或绑死单本教材；需要哪条再说。
+- 8000 独有的「锁定教材 115 条课程进度 / 看教材原文页 / 两列对照 / 多技能长对话」还没有并进来——它们绑死单本教材或与 8765 的资料解析重复；需要哪条再说。（「知识点 · 每节一条自己的对话」与「放大/恢复」已在 2026-12-19 补回，见上表。）
 
 ### 融合后的结构
 
 - 子智能体 11 个（`app/agents/__init__.py` 注册表）：loader / material / question / grader / planner / tutor（原班）+ review / study / task / note / today（并入）。
 - 批改子智能体每次作答都会多做一步「错题记账」：答错 → 进错题本并当天到期；答对 → 复习阶段 +1，连对 3 次标掌握（`orchestrator.submit_answer` 调 `review_agent.note_answer`）。
-- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes`。
-- 页面八个视图（同一页左侧导航切换，支持 `#today` `#study` `#review` `#tasks` `#assistant` `#skills` `#team` `#evo` 深链）：今天 / 资料与练习 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
+- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes` / `kp_chat`。
+- 页面九个视图（同一页左侧导航切换，支持 `#today` `#study` `#kps` `#review` `#tasks` `#assistant` `#skills` `#team` `#evo` 深链）：今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
 
 ### 接口一览（融合层）
 
-`GET /api/fused/today` · `GET /api/fused/agents` · `POST /api/fused/study/tick` · `GET /api/fused/study/stats` · `GET /api/fused/mistakes?due=1` · `POST /api/fused/mistakes/{id}/master` · `DELETE /api/fused/mistakes/{id}` · `GET|POST /api/fused/tasks` · `PATCH|DELETE /api/fused/tasks/{id}` · `GET|POST /api/fused/notes` · `DELETE /api/fused/notes/{id}`
+`GET /api/fused/today` · `GET /api/fused/agents` · `POST /api/fused/study/tick` · `GET /api/fused/study/stats` · `GET /api/fused/mistakes?due=1` · `POST /api/fused/mistakes/{id}/master` · `DELETE /api/fused/mistakes/{id}` · `GET|POST /api/fused/tasks` · `PATCH|DELETE /api/fused/tasks/{id}` · `GET|POST /api/fused/notes` · `DELETE /api/fused/notes/{id}` · `GET /api/fused/kps` · `GET|DELETE /api/fused/kps/{kp}/chat` · `POST /api/fused/kps/{kp}/ask`
+
+### 知识点对话（`app/kp_chat.py`，补回）
+
+- 每节一条独立会话：`kp_chat(kp_id, role, content, mode, created_at)`，`DELETE /api/fused/kps/{kp}/chat` 只清对话、不动知识点。
+- 有模型：system 注入「知识点事实（名称/核心概念/书上原文/难度/先修）」+ 最近 6 轮历史 + 这一问；**事实由系统给，不让模型回忆**。
+- 没模型 / 模型 502：自动用原文 + `offline_nlp.explain_kp` 拼规则回答（`origin=rule, degraded=true`），泛问（「是什么意思」）直接讲，问偏了就说「资料里没找到」；`MULTIAGENT_LLM_MODE=http` 时不降级，抛 503 `LLM_UNAVAILABLE`。失败不落库，前端把问题撤回输入框。
+- 前端：顶部状态行如实标「模型通道在线 / 当前离线 / 刚才模型没连上已兜底」；卡片含上一节/下一节/练一练；「资料与练习」的知识点卡也多了一个「和它聊 →」直达入口。
 
 ### 测试与验证
 
-- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；全量 **128 项通过**；审计探针 10.00 PASS。
-- 用 Edge + CDP 在真实浏览器里点了一遍：加/删记录、加/删待办、打开资料出题、答错 → 错题角标变 1 → 错题复习页出现卡片 → 标「我已经会了」后清零、学习计时记入今日时长、学科助手作答、专家团 6 组 + 11 个融合智能体。
+- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；全量 **138 项通过**；审计探针 10.00 PASS。
+- 用 Edge（playwright-core 无头）在 8765 上实测：展开卡片 → Enter 发问 → 轮数变 1 → 「⤢ 放大」进全屏层（卡宽 1040px、无横向溢出、背景锁滚）→ 放大态继续发问 → 「⤡ 恢复」回到列表第 1 位且按钮复原 → 刷新后 4 条消息仍在（2 轮）→ 全部展开/收起 → Esc 关放大 → 切视图不残留放大层；JS 报错 0。

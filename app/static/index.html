@@ -208,6 +208,76 @@
   .agent-card .nm{font-weight:700;font-size:13.5px}
   .agent-card .du{font-size:12px;color:#4a5546}
   .agent-card .or{font-size:11.5px;color:var(--sub)}
+  /* ============ 知识点对话（补回：每节一条独立对话 + 放大/恢复） ============ */
+  .kp-page{padding:18px 20px}
+  .kp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .kp-title{font-size:13px;font-weight:700;color:var(--green-900)}
+  .kp-tools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .kp-sel{display:block;width:100%;min-width:0;margin:0 0 8px;padding:7px 11px;font-size:12.5px;border-radius:9px}
+  .kp-state{font-size:12px;color:var(--sub);line-height:1.6;margin:0 0 10px}
+  .kp-chat-list{display:grid;gap:8px;align-content:start;max-height:calc(100vh - 300px);overflow-y:auto;padding-right:2px}
+  .kp-chat-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+  .kp-chat-card.open{border-color:var(--green-600)}
+  .kp-chat-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;cursor:pointer}
+  .kp-chat-head:hover{background:var(--green-50)}
+  .kp-chat-no{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--green-100);color:var(--green-900);
+    font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .kp-chat-name{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;color:var(--green-900)}
+  .kp-chat-turns{flex:0 0 auto;font-size:11px;color:var(--sub);background:var(--green-50);border-radius:999px;padding:1px 8px}
+  .kp-chat-caret{flex:0 0 auto;color:var(--sub);font-size:12px;width:12px;text-align:center}
+  .kp-zoom-btn{flex:0 0 auto;height:26px;padding:0 9px;border-radius:9px;border:1px solid var(--sage-deep);
+    background:var(--green-50);color:var(--green-700);font-size:11.5px;font-weight:700;line-height:1;
+    display:inline-flex;align-items:center;gap:4px}
+  .kp-zoom-btn:hover{background:var(--green-100);border-color:var(--green-600);color:var(--green-900)}
+  .kp-zoom-btn:focus-visible{outline:2px solid var(--green-600);outline-offset:2px}
+  .kp-chat-body{padding:0 12px 11px;border-top:1px solid var(--line-soft)}
+  .kp-chat-facts{font-size:12.5px;color:#4a5546;line-height:1.75;padding:9px 0 4px}
+  .kp-chat-facts b{color:var(--green-900)}
+  .kp-chat-nav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
+  .kp-chat-log{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;
+    background:var(--green-50);border-radius:10px}
+  .kp-chat-log .kmsg{font-size:13px;line-height:1.75;max-width:88%;white-space:pre-wrap;word-break:break-word}
+  .kp-chat-log .kmsg.user{align-self:flex-end;background:var(--green-700);color:#fff;padding:7px 11px;border-radius:12px 12px 4px 12px}
+  .kp-chat-log .kmsg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);padding:7px 11px;border-radius:12px 12px 12px 4px}
+  .kp-chat-log .kmsg.err{align-self:stretch;max-width:100%;background:var(--red-bg);color:var(--red);
+    border:1px solid #ecd2cd;border-radius:10px;padding:7px 10px;font-size:12px}
+  .kp-chat-log .kempty{margin:auto;color:var(--sub);font-size:12px;text-align:center;line-height:1.7}
+  .kp-composer{display:flex;gap:6px;margin-top:8px}
+  .kp-composer input{flex:1;min-width:0;font-size:13px;padding:8px 11px}
+  .kp-composer button{flex:0 0 auto;padding:7px 16px;font-size:12.5px;border-radius:999px;
+    border:1px solid var(--green-700);background:var(--green-700);color:#fff}
+  .kp-composer button:hover{background:var(--green-900)}
+  .kp-composer button:disabled{opacity:.55;cursor:not-allowed}
+  .kp-flash{animation:kpFlash 1.4s ease}
+  @keyframes kpFlash{0%{box-shadow:0 0 0 2px #d9b24c}100%{box-shadow:none}}
+  /* 放大层：头固定、正文可滚、输入框贴底；对话与历史原样带着走 */
+  .kp-zoom{display:none;position:fixed;inset:0;z-index:90}
+  .kp-zoom.on{display:block}
+  .kp-zoom-mask{position:absolute;inset:0;background:rgba(20,30,22,.42)}
+  .kp-zoom-slot{position:absolute;inset:28px;display:flex;justify-content:center;align-items:stretch}
+  .kp-zoom .kp-chat-card{width:min(1040px,100%);margin:0;display:flex;flex-direction:column;max-height:100%;
+    border:1px solid var(--green-600);border-radius:var(--radius);background:var(--surface);
+    box-shadow:0 24px 60px -24px rgba(30,45,30,.38)}
+  .kp-zoom.on .kp-chat-card{animation:kpZoomIn .18s ease}
+  @keyframes kpZoomIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+  .kp-zoom .kp-chat-head{flex:0 0 auto;background:var(--green-50);border-bottom:1px solid var(--line-soft)}
+  /* 卡片正文有内联 display:block（展开/收起用），放大时要 !important 才能变成竖排布局 */
+  .kp-zoom .kp-chat-body{display:flex !important;flex:1 1 auto;min-height:0;flex-direction:column;overflow-y:auto}
+  .kp-zoom .kp-chat-log{max-height:none;flex:1 1 auto;min-height:160px}
+  .kp-zoom .kp-composer{flex:0 0 auto;position:sticky;bottom:0;background:var(--surface);padding:8px 0 2px}
+  .kp-zoom .kp-composer input{font-size:13px}
+  body.kp-zoom-open{overflow:hidden}
+  @media(max-width:1024px){
+    .kp-zoom-slot{inset:14px}
+    .kp-chat-list{max-height:none;overflow:visible}
+  }
+  @media(max-width:720px){
+    .kp-zoom-slot{inset:0}
+    .kp-zoom .kp-chat-card{width:100%;max-height:100%;border:none;border-radius:0}
+    .kp-zoom .kp-chat-head{padding:10px 12px}
+    .kp-zoom .kp-chat-log{min-height:120px}
+    .kp-page{padding:14px}
+  }
   @media (max-width:900px){
     .sidebar{width:60px;padding:16px 8px}
     .brand span,.brand b,.ws,.nav-label,.nav-item .lbl,.side-quote,.side-status span{display:none}
@@ -230,6 +300,7 @@
       <div class="nav-label">学习</div>
       <button class="nav-item active" data-view="today"><i class="ico">🌱</i><span class="lbl">今天</span></button>
       <button class="nav-item" data-view="study"><i class="ico">📚</i><span class="lbl">资料与练习</span></button>
+      <button class="nav-item" data-view="kps"><i class="ico">📑</i><span class="lbl">知识点对话</span></button>
       <button class="nav-item" data-view="review"><i class="ico">✕</i><span class="lbl">错题复习</span><span class="badge zero" id="navDue">0</span></button>
       <button class="nav-item" data-view="tasks"><i class="ico">☑</i><span class="lbl">待办</span><span class="badge zero" id="navTask">0</span></button>
       <div class="nav-label">工具</div>
@@ -413,6 +484,27 @@
         </div>
       </section>
 
+      <!-- ============================ 知识点对话（补回：每节一条自己的会话） ============================ -->
+      <section class="view" id="view-kps">
+        <div class="page-head">
+          <div class="kicker">KNOWLEDGE POINTS</div>
+          <h1 class="page-title">知识点 · 每节一条自己的对话</h1>
+          <p class="page-sub">每个知识点一张卡：展开看核心概念和书上原文，就这一节单独提问；点右上角「⤢ 放大」可以把这段对话放大到整屏，点「⤡ 恢复」放回去。说过的话会记住，刷新也不丢。</p>
+        </div>
+        <div class="card kp-page" id="kp-panel">
+          <div class="kp-head">
+            <span class="kp-title">📑 知识点 · 每节一条自己的对话</span>
+            <span class="kp-tools">
+              <button class="btn sm" id="kp-expand-btn" type="button" onclick="toggleAllKpChats()">全部展开</button>
+              <button class="btn sm" type="button" onclick="refreshKpIndex()">刷新</button>
+            </span>
+          </div>
+          <select id="kp-file" class="kp-sel" aria-label="选择资料"></select>
+          <div class="kp-state" id="kp-state">加载中…</div>
+          <div class="kp-chat-list" id="kp-chat-list"></div>
+        </div>
+      </section>
+
       <!-- ============================ 错题复习 ============================ -->
       <section class="view" id="view-review">
         <div class="page-head">
@@ -572,6 +664,11 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
+<!-- 放大看一段知识点对话：把整张卡搬进来，对话、输入框、历史都跟着走 -->
+<div class="kp-zoom" id="kp-zoom" aria-hidden="true" role="dialog" aria-label="放大的知识点对话">
+  <div class="kp-zoom-mask" onclick="kpZoomClose()"></div>
+  <div class="kp-zoom-slot" id="kp-zoom-slot"></div>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -631,13 +728,15 @@ async function health() {
   } catch { $("statusText").textContent = "服务不可用"; }
 }
 
-const VIEWS = ["today", "study", "review", "tasks", "assistant", "skills", "team", "evo"];
+const VIEWS = ["today", "study", "kps", "review", "tasks", "assistant", "skills", "team", "evo"];
 function showView(name) {
   if (!VIEWS.includes(name)) name = "today";
+  if (name !== "kps" && KP.zoom) kpZoomClose();   // 离开知识点页时别把放大层留在屏幕上
   document.querySelectorAll(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
   if (history.replaceState) history.replaceState(null, "", "#" + name);
   if (name === "today") loadToday();
+  if (name === "kps") loadKpIndex();
   if (name === "review") loadReview();
   if (name === "tasks") loadTasks();
   if (name === "skills" || name === "assistant") loadSkills();
@@ -812,6 +911,269 @@ $("btnTimer").addEventListener("click", async () => {
   }
 });
 
+// ---------------- 知识点对话（补回知序学习台的知识点工作台：每节一条会话 + 放大/恢复） ----------------
+let KP = { mats: [], cur: null, open: new Set(), chats: {}, busy: {}, zoom: null, pending: null, loaded: false, online: false, fallback: false };
+
+function kpCurMat() { return KP.mats.find((m) => m.id === KP.cur) || null; }
+function kpFind(id) {
+  for (const m of KP.mats) { const p = m.kps.find((k) => k.id === id); if (p) return p; }
+  return null;
+}
+function kpUpdateState() {
+  const el = $("kp-state"); if (!el) return;
+  const total = KP.mats.reduce((n, m) => n + m.kps.length, 0);
+  const chatting = KP.mats.reduce((n, m) => n + m.kps.filter((k) => (k.turns || 0) > 0).length, 0);
+  const mode = KP.online ? "模型通道在线：回答优先由模型按这一节原文来讲（连不上自动用规则兜底）" : "当前离线：用原文和规则回答，不编造";
+  el.textContent = `共 ${total} 个知识点 · 已有 ${chatting} 节在聊 · ${mode}` + (KP.fallback ? "（刚才模型没连上，已用原文规则兜底；下一条会自动重试）" : "");
+}
+
+async function loadKpIndex() {
+  const box = $("kp-chat-list");
+  if (!box) return;
+  try {
+    const d = await api("/api/fused/kps");
+    KP.mats = d.materials || [];
+    KP.loaded = true;
+    KP.online = !!d.model_online;
+    KP.fallback = false;
+    kpUpdateState();
+    const keep = KP.cur || localStorage.getItem("kp.lastmat") || "";
+    const html = KP.mats.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}（${m.kps.length} 节）</option>`).join("");
+    setOptions($("kp-file"), html || `<option value="">还没有拆出知识点的资料</option>`, keep);
+    KP.cur = $("kp-file").value || null;
+    if (KP.cur) localStorage.setItem("kp.lastmat", KP.cur);
+    // 从「资料与练习」点「和它聊」进来：切到那一节所在的资料，再展开、滚过去
+    const pend = KP.pending; KP.pending = null;
+    if (pend) {
+      const m = KP.mats.find((x) => x.kps.some((k) => k.id === pend));
+      if (m) { KP.cur = m.id; $("kp-file").value = m.id; KP.open.add(pend); }
+    }
+    renderKpChats();
+    if (pend) kpJump(pend);
+  } catch (e) {
+    $("kp-state").textContent = "知识点列表读取失败：" + e.message;
+    box.innerHTML = `<div class="empty">读取失败，点右上「刷新」再试一次</div>`;
+  }
+}
+
+function refreshKpIndex() {
+  KP.chats = {}; KP.busy = {};
+  if (KP.zoom) kpZoomClose();
+  loadKpIndex();
+}
+
+$("kp-file").addEventListener("change", () => {
+  if (KP.zoom) kpZoomClose();
+  KP.cur = $("kp-file").value || null;
+  if (KP.cur) localStorage.setItem("kp.lastmat", KP.cur);
+  renderKpChats();
+});
+
+function renderKpChats() {
+  if (KP.zoom) kpZoomClose();   // 列表要重建，先把放大的卡放回去，免得留下空壳
+  const box = $("kp-chat-list"); if (!box) return;
+  const m = kpCurMat();
+  const list = m ? m.kps : [];
+  const btn = $("kp-expand-btn");
+  if (btn) btn.textContent = (list.length && list.every((p) => KP.open.has(p.id))) ? "全部收起" : "全部展开";
+  if (!list.length) {
+    box.innerHTML = `<div class="empty">${KP.mats.length ? "这份资料还没拆出知识点，可以去「资料与练习」再出一次题，或换一份资料。" : "还没有资料。先去「资料与练习」上传一份教材或讲义，拆出知识点后，每一节都会有自己的对话框。"}</div>`;
+    return;
+  }
+  box.innerHTML = list.map((p, i) => kpCardHtml(p, i + 1, list)).join("");
+  list.forEach((p) => { if (KP.open.has(p.id)) loadKpChat(p.id); });
+}
+
+function kpCardHtml(p, no, list) {
+  const id = esc(p.id);
+  const open = KP.open.has(p.id);
+  const i = list.findIndex((x) => x.id === p.id);
+  const prev = list[i - 1], next = list[i + 1];
+  const pre = (p.prerequisites || []).length ? `<br><b>先学</b>　${esc(p.prerequisites.join("、"))}` : "";
+  return `<div class="kp-chat-card ${open ? "open" : ""}" id="kpc-${id}" data-kp="${id}">
+    <div class="kp-chat-head" onclick="kpHeadClick(event, '${id}')">
+      <span class="kp-chat-no">${no}</span>
+      <span class="kp-chat-name">${esc(p.title)}</span>
+      <span class="kp-chat-turns" id="kpt-${id}">${p.turns || 0} 轮</span>
+      <button class="kp-zoom-btn" type="button" title="放大看这段对话" aria-label="放大这段对话"
+        onclick="event.stopPropagation(); kpZoomToggle('${id}')">⤢ 放大</button>
+      <span class="kp-chat-caret">${open ? "▴" : "▾"}</span>
+    </div>
+    <div class="kp-chat-body" id="kpb-${id}" style="display:${open ? "block" : "none"}">
+      <div class="kp-chat-facts"><b>核心概念</b>　${esc(p.statement)}<br><b>书上原文</b>　${esc(p.quote)}${pre}</div>
+      <div class="kp-chat-nav">
+        ${prev ? `<button class="btn sm ghost" type="button" onclick="kpJump('${esc(prev.id)}')">← 上一节</button>` : ""}
+        ${next ? `<button class="btn sm ghost" type="button" onclick="kpJump('${esc(next.id)}')">下一节 →</button>` : ""}
+        <button class="btn sm ghost" type="button" onclick="kpGoPractice('${id}')">练一练 →</button>
+      </div>
+      <div class="kp-chat-log" id="kpl-${id}"></div>
+      <div class="kp-composer">
+        <input type="text" id="kpi-${id}" placeholder="就「${esc(p.title)}」提问…（Enter 发送）" maxlength="500" autocomplete="off"
+          onkeydown="kpInputKey(event, '${id}')">
+        <button type="button" id="kps-${id}" onclick="kpAsk('${id}')">发送</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function kpInputKey(ev, id) {
+  if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); kpAsk(id); }
+}
+function kpHeadClick(ev, id) { if (KP.zoom === id) return; toggleKpChat(id); }
+function toggleKpChat(id) {
+  if (KP.open.has(id)) KP.open.delete(id); else KP.open.add(id);
+  renderKpChats();
+}
+function toggleAllKpChats() {
+  const m = kpCurMat();
+  const list = m ? m.kps : [];
+  if (!list.length) return;
+  const all = list.every((p) => KP.open.has(p.id));
+  list.forEach((p) => { if (all) KP.open.delete(p.id); else KP.open.add(p.id); });
+  renderKpChats();
+}
+
+// 跳到某个知识点：展开它、滚到卡片、闪一下
+function kpJump(id) {
+  if (KP.zoom) kpZoomClose();
+  if (!KP.open.has(id)) { KP.open.add(id); renderKpChats(); }
+  const card = $("kpc-" + id);
+  if (!card) return;
+  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  card.classList.remove("kp-flash"); void card.offsetWidth; card.classList.add("kp-flash");
+}
+
+async function kpGoPractice(id) {
+  const m = kpCurMat(); if (!m) return;
+  if (KP.zoom) kpZoomClose();
+  showView("study");
+  try {
+    await openMaterial(m.id);
+    filterKp = id;
+    renderQuestions(current.questions);
+    $("qList").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { toast("打开练习失败：" + e.message); }
+}
+
+// 从「资料与练习」的知识点卡片点「和它聊」，跳到这一节自己的对话
+function kpOpenFromStudy(id) { KP.pending = id; showView("kps"); }
+
+function kpEmpty(box, text) { box.innerHTML = `<div class="kempty">${esc(text)}</div>`; }
+function renderKpLog(id, turns) {
+  const log = $("kpl-" + id); if (!log) return;
+  if (!turns || !turns.length) { kpEmpty(log, "还没有人说话。在下面问第一句，就会给这个知识点单独开一段对话。"); return; }
+  log.innerHTML = turns.map((t) => `<div class="kmsg ${t.role === "user" ? "user" : "bot"}">${esc(t.content)}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+
+async function loadKpChat(id, force) {
+  const log = $("kpl-" + id); if (!log) return;
+  if (KP.chats[id] && !force) { renderKpLog(id, KP.chats[id]); return; }
+  kpEmpty(log, "读取这个知识点自己的对话…");
+  try {
+    const d = await api(`/api/fused/kps/${encodeURIComponent(id)}/chat`);
+    KP.chats[id] = d.turns || [];
+    renderKpLog(id, KP.chats[id]);
+    const el = $("kpt-" + id);
+    if (el) el.textContent = KP.chats[id].filter((t) => t.role === "user").length + " 轮";
+  } catch (e) {
+    kpEmpty(log, "对话读取失败：" + e.message + "（点右上「刷新」再试一次）");
+  }
+}
+
+async function kpAsk(id) {
+  const inp = $("kpi-" + id), btn = $("kps-" + id), log = $("kpl-" + id);
+  if (!inp || !log || KP.busy[id]) return;
+  const q = inp.value.trim();
+  if (!q) { toast("先写一句要问什么"); inp.focus(); return; }
+  KP.busy[id] = true;
+  if (btn) { btn.disabled = true; btn.textContent = "…"; }
+  if (!KP.chats[id]) KP.chats[id] = [];
+  KP.chats[id].push({ role: "user", content: q });
+  inp.value = "";
+  renderKpLog(id, KP.chats[id]);
+  const tip = document.createElement("div");
+  tip.className = "kmsg bot"; tip.textContent = "正在想…（模型在线时要等一会儿）";
+  log.appendChild(tip); log.scrollTop = log.scrollHeight;
+  try {
+    const r = await api(`/api/fused/kps/${encodeURIComponent(id)}/ask`, { method: "POST", body: JSON.stringify({ question: q }) });
+    KP.chats[id].push({ role: "assistant", content: r.output || "（没有收到回答）" });
+    const p = kpFind(id);
+    if (p) p.turns = r.turn_count || KP.chats[id].filter((t) => t.role === "user").length;
+    const el = $("kpt-" + id);
+    if (el) el.textContent = (r.turn_count || KP.chats[id].filter((t) => t.role === "user").length) + " 轮";
+    KP.fallback = (r.origin === "rule" && !!r.degraded);
+    kpUpdateState();
+    renderKpLog(id, KP.chats[id]);
+  } catch (e) {
+    KP.chats[id].pop();   // 没落库：把这一问撤回输入框，等会儿再发
+    renderKpLog(id, KP.chats[id]);
+    const log2 = $("kpl-" + id);
+    if (log2) {
+      const err = document.createElement("div");
+      err.className = "kmsg err";
+      err.textContent = "没问成：" + e.message + "。问题还在输入框里，稍后再点发送。";
+      log2.appendChild(err); log2.scrollTop = log2.scrollHeight;
+    }
+    inp.value = q;
+  } finally {
+    KP.busy[id] = false;
+    if (btn) { btn.disabled = false; btn.textContent = "发送"; }
+  }
+}
+
+// 放大看一段对话：整张卡搬进全屏层，对话/输入框/历史都是原来那一份
+function kpZoomToggle(id) {
+  if (KP.zoom === id) { kpZoomClose(); return; }
+  if (KP.zoom) kpZoomClose();
+  if (!KP.open.has(id)) { KP.open.add(id); renderKpChats(); }
+  const card = $("kpc-" + id), slot = $("kp-zoom-slot"), ov = $("kp-zoom");
+  if (!card || !slot || !ov) { toast("这张卡还没准备好，点一下卡头再放大"); return; }
+  KP.zoom = id;
+  card.classList.add("zoomed");
+  slot.appendChild(card);
+  const btn = card.querySelector(".kp-zoom-btn");
+  if (btn) { btn.textContent = "⤡ 恢复"; btn.title = "恢复成卡片"; btn.setAttribute("aria-label", "恢复这段对话"); }
+  ov.classList.add("on"); ov.setAttribute("aria-hidden", "false");
+  document.body.classList.add("kp-zoom-open");
+  loadKpChat(id);
+  requestAnimationFrame(() => {
+    const log = card.querySelector(".kp-chat-log");
+    if (log) log.scrollTop = log.scrollHeight;
+  });
+  const inp = card.querySelector(".kp-composer input");
+  if (inp && window.innerWidth > 720) setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (_) { inp.focus(); } }, 60);
+}
+
+function kpZoomClose() {
+  const ov = $("kp-zoom"), slot = $("kp-zoom-slot");
+  if (!ov) return;
+  const id = KP.zoom;
+  if (id) {
+    const card = $("kpc-" + id);
+    const list = $("kp-chat-list");
+    if (card && slot && slot.contains(card)) {
+      card.classList.remove("zoomed");
+      const btn = card.querySelector(".kp-zoom-btn");
+      if (btn) { btn.textContent = "⤢ 放大"; btn.title = "放大看这段对话"; btn.setAttribute("aria-label", "放大这段对话"); }
+      // 搬回列表里的原位（按当前资料的知识点顺序找它后面的那张卡）
+      const m = kpCurMat();
+      const all = m ? m.kps : [];
+      const idx = all.findIndex((x) => x.id === id);
+      let after = null;
+      for (let j = idx + 1; j < all.length; j++) { const el = $("kpc-" + all[j].id); if (el) { after = el; break; } }
+      if (list) { if (after) list.insertBefore(card, after); else list.appendChild(card); }
+      else if (card.parentNode) card.parentNode.removeChild(card);
+    }
+  }
+  if (slot && slot.children.length) slot.innerHTML = "";
+  ov.classList.remove("on"); ov.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("kp-zoom-open");
+  KP.zoom = null;
+}
+
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && KP.zoom) kpZoomClose(); });
+
 // ---------------- 资料与练习（沿用原有逻辑） ----------------
 async function loadMaterials(selectId) {
   const d = await api("/api/materials");
@@ -874,6 +1236,7 @@ function renderKps(kps) {
       <div class="row" style="margin-top:4px">
         <button class="btn sm act-explain" data-kp="${esc(kp.id)}">讲讲这个点</button>
         <button class="btn sm act-practice" data-kp="${esc(kp.id)}">练一练</button>
+        <button class="btn sm act-kpchat" data-kp="${esc(kp.id)}">和它聊 →</button>
       </div>
       <div class="explain" id="ex-${esc(kp.id)}" style="display:none"></div>
     </div>`;
@@ -893,6 +1256,7 @@ function renderKps(kps) {
     renderQuestions(current.questions);
     $("qList").scrollIntoView({ behavior: "smooth", block: "start" });
   }));
+  document.querySelectorAll(".act-kpchat").forEach((b) => b.addEventListener("click", () => kpOpenFromStudy(b.dataset.kp)));
 }
 
 function questionBody(q, attr) {

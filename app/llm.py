@@ -42,7 +42,7 @@ class LLMClient:
         return time.time() >= self._down_until
 
     def _post(self, system: str, user: str) -> str:
-        body = json.dumps({
+        return self._request({
             "model": self.model,
             "stream": False,
             "temperature": 0.2,
@@ -50,7 +50,10 @@ class LLMClient:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-        }, ensure_ascii=False).encode("utf-8")
+        })
+
+    def _request(self, payload: dict) -> str:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -69,6 +72,24 @@ class LLMClient:
         if not isinstance(content, str) or not content.strip():
             raise LLMUnavailable("模型返回为空")
         return content
+
+    def chat_messages(self, messages: list[dict], temperature: float = 0.3) -> str:
+        """多轮对话：传完整 messages（system / user / assistant），返回纯文本。
+
+        失败抛 LLMUnavailable；auto 模式下顺带熔断 60 秒，由调用方降级到规则回答。
+        """
+        if self.mode == "offline":
+            raise LLMUnavailable("offline 模式不调用模型")
+        if self.mode == "auto" and time.time() < self._down_until:
+            raise LLMUnavailable("模型最近不可用，已熔断，稍后重试")
+        try:
+            return self._request({"model": self.model, "stream": False,
+                                  "temperature": temperature, "messages": messages})
+        except LLMUnavailable as exc:
+            self._last_error = str(exc)
+            if self.mode == "auto":
+                self._down_until = time.time() + 60
+            raise
 
     def chat_json(self, system: str, user: str):
         """调模型并解析 JSON；任何失败都抛 LLMUnavailable（auto 模式下顺带熔断）。"""

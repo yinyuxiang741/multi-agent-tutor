@@ -1,4 +1,4 @@
-"""HTTP 层：融合平台的接口 + 一张单页工作台（今天 / 资料与练习 / 错题复习 / 待办 / 助手 / 技能 / 专家团 / 自我迭代）。
+"""HTTP 层：融合平台的接口 + 一张单页工作台（今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 助手 / 技能 / 专家团 / 自我迭代）。
 
 启动：python run_cli.py serve --port 8765
 """
@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import dean, fusion
+from . import dean, fusion, kp_chat
 from .agents import get_agent
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
@@ -84,6 +84,10 @@ class TaskPatchIn(BaseModel):
 
 class NoteIn(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
+
+
+class KpAskIn(BaseModel):
+    question: str = Field(default="", max_length=600)
 
 
 # 读上传文件：先按上限+1 读，超出直接拒收，避免把超大文件整个吞进内存
@@ -325,6 +329,31 @@ def note_add(body: NoteIn):
 def note_delete(nid: str):
     get_agent("note").remove(agent.store, nid)
     return {"ok": True}
+
+
+# ---------- 融合层补回：知识点专属对话（每节一条自己的会话 + 放大/恢复） ----------
+
+@app.get("/api/fused/kps")
+def kps_index():
+    """知识点清单（按资料分组）+ 每节对话轮数 + 模型是否在线。"""
+    return kp_chat.kp_index(agent.store, agent.llm)
+
+
+@app.get("/api/fused/kps/{kid}/chat")
+def kp_chat_history(kid: str):
+    """某一节的对话记录（刷新/重启后还在）。"""
+    return kp_chat.kp_history(agent.store, kid)
+
+
+@app.post("/api/fused/kps/{kid}/ask")
+def kp_chat_ask(kid: str, body: KpAskIn):
+    """就这一节问一句：带历史上下文，模型不在线时用原文规则兜底。"""
+    return kp_chat.kp_ask(agent.store, agent.llm, kid, body.question)
+
+
+@app.delete("/api/fused/kps/{kid}/chat")
+def kp_chat_clear(kid: str):
+    return kp_chat.kp_clear(agent.store, kid)
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

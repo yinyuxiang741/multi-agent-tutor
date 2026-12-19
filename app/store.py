@@ -60,6 +60,12 @@ CREATE INDEX IF NOT EXISTS idx_task_state ON tasks(state);
 CREATE TABLE IF NOT EXISTS notes(
   id TEXT PRIMARY KEY, content TEXT NOT NULL, kp_id TEXT, material_id TEXT,
   created_at REAL NOT NULL);
+
+-- 融合层补回：知识点专属对话（每节一条独立会话，刷新/重启后还在）
+CREATE TABLE IF NOT EXISTS kp_chat(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kp_id TEXT NOT NULL, role TEXT NOT NULL,
+  content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_kpchat_kp ON kp_chat(kp_id);
 """
 
 
@@ -157,6 +163,30 @@ class Store:
         d = dict(r)
         d["prerequisites"] = json.loads(d["prerequisites"] or "[]")
         return d
+
+    # ---- 知识点专属对话（每节一条独立会话） ----
+    def kp_turns(self, kid: str, limit: int = 80) -> list[dict]:
+        """某知识点的对话记录（按时间正序，取最近 limit 条）。"""
+        with self._conn() as con:
+            rows = con.execute("SELECT * FROM kp_chat WHERE kp_id=? ORDER BY id DESC LIMIT ?",
+                               (kid, max(1, int(limit)))).fetchall()
+        return [dict(r) for r in reversed(rows)]
+
+    def kp_add_turn(self, kid: str, role: str, content: str, mode: str = "") -> None:
+        with self._conn() as con:
+            con.execute("INSERT INTO kp_chat(kp_id,role,content,mode,created_at) VALUES(?,?,?,?,?)",
+                        (kid, role, content, mode or "", time.time()))
+
+    def kp_clear(self, kid: str) -> int:
+        with self._conn() as con:
+            cur = con.execute("DELETE FROM kp_chat WHERE kp_id=?", (kid,))
+            return cur.rowcount
+
+    def kp_turn_counts(self) -> dict[str, int]:
+        """每个知识点的对话轮数（只数学生提问）。"""
+        with self._conn() as con:
+            rows = con.execute("SELECT kp_id, COUNT(*) AS n FROM kp_chat WHERE role='user' GROUP BY kp_id").fetchall()
+        return {r["kp_id"]: int(r["n"]) for r in rows}
 
     # ---- questions ----
     def add_questions(self, material_id: str, items: list[dict]) -> list[dict]:
