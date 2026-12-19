@@ -396,8 +396,12 @@ def main() -> int:
     add("- 隔离三测（`tests/test_sandbox.py` 21 项）：越界读/写/列目录被拒；命令与网络被拦；"
         "睡 30s 限 1.5s 被强杀、超内存被终止；另有子进程解析、密钥不继承、孤儿目录清理、"
         "`POST /api/sandbox/reset` 清理重建、留痕关联 `runs`。")
-    add("- **跨平台实测**：GitHub Actions run `50461385702` 两 job 全绿（186 单测、21 隔离测、基线脚本、"
-        "`evals/sandbox_posix_check.py`、校准门禁、审计探针）；首轮 `50460797125` 红了并修掉三处跨平台问题"
+    add("- **跨平台实测**：GitHub Actions run `50487433179` **三个 job 全绿**"
+        "（`test`：216 项单测 + 校准门禁 + 审计探针；`sandbox-posix`：21 项隔离测 + POSIX 沙箱探针；"
+        "`submission-doc`：Linux 干净环境建库 → 证据哈希自检 → 从 `skills/` 快照复跑本文档 → 资产断言）；"
+        "此前 `50466443636` 的 `submission-doc` 在证据哈希校验失败（Windows CRLF vs Linux LF，已按换行规范化修），"
+        "`50486275099` 在文档重建步骤失败（干净环境新建库不含取证任务，改为回退到随仓库提交的真实 HTTP 证据）；"
+        "更早首轮 `50460797125` 红了并修掉三处跨平台问题"
         "（反斜杠/盘符路径语义、`mimetypes.init()` 读 `/etc/mime.types` 被误判、漏 `import tempfile`）。"
         "Linux 实测 `RLIMIT_CPU` 1001ms 终止、`RLIMIT_AS` 生效、rlimit 下解析可用、凭据 `[]`、超时 killed exit `-9`。")
     add("- **边界**：不是容器/VM，禁令靠 Python 审计钩子而非 OS 策略，不提供系统调用级隔离。")
