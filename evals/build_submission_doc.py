@@ -82,14 +82,32 @@ def _task_log() -> list[str]:
         return ["⏳ 尚未导出任务日志。"]
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
-    task = dict(c.execute("select * from taskflow_tasks where id=?", (tid,)).fetchone())
-    evs = [dict(r) for r in c.execute(
-        "select * from taskflow_events where task_id=? order by id", (tid,))]
-    aps = [dict(r) for r in c.execute("select * from approvals where task_id=?", (tid,))]
+    row = c.execute("select * from taskflow_tasks where id=?", (tid,)).fetchone()
+    if row is not None:
+        task = dict(row)
+        evs = [dict(r) for r in c.execute(
+            "select * from taskflow_events where task_id=? order by id", (tid,))]
+        aps = [dict(r) for r in c.execute("select * from approvals where task_id=?", (tid,))]
+        src = "本机 `data/agent.db` 三表"
+    else:
+        # 干净环境 / CI 新建的库不含取证任务：回退到随仓库提交的真实 HTTP 响应，
+        # 保证第 7 项「完整任务日志」在 Linux 上也能复现，不是预填值。
+        j = _j(EV / "log_task_detail.json")
+        task = dict(j["task"])
+        evs = sorted(j["events"], key=lambda e: e.get("id", 0))
+        ap = _j(EV / "log_task_approve.json")
+        aps = [{"id": ap["approval_id"], "decision": "approve", "actor": "student",
+                "content_hash": ap["task"]["content_hash"], "note": ""}]
+        src = "随仓库提交的 `log_task_detail.json` / `log_task_approve.json`（干净环境新建库不含该取证任务）"
     sb = c.execute("select count(*) from sandbox_jobs").fetchone()[0]
     runs = c.execute("select count(*) from runs").fetchone()[0]
     c.close()
-    ev = json.loads(task["evidence"] or "{}")
+    ev = task.get("evidence") or {}
+    if isinstance(ev, str):
+        try:
+            ev = json.loads(ev)
+        except ValueError:
+            ev = {}
     out = [
         f"任务 `tf_b3b0082a61`：**{task['title']}**，终态 `{task['status']}`，"
         f"返工 {task['retry']} 次，交付指纹 `{task['content_hash'][:16]}…`，"
@@ -105,21 +123,28 @@ def _task_log() -> list[str]:
                    f"{e['actor']} | {detail or e['note']} |")
     out += ["", "审批记录（`approvals`）："]
     for a in aps:
+        tail = f" note={a['note']}" if a.get("note") else ""
         out.append(f"- `{a['id']}` decision={a['decision']} actor={a['actor']} "
-                   f"hash={a['content_hash'][:16]}… note={a['note']}")
+                   f"hash={a['content_hash'][:16]}…{tail}")
     out += ["", f"关联留痕：`runs` 共 {runs} 条、`sandbox_jobs` 共 {sb} 条（含本任务同期的解析作业）；"
             "`taskflow_events` 每动作一条，`_slim()` 只留判定摘要，不把整份产物塞进日志。",
-            "日志来源三表：`taskflow_events` + `approvals` + `runs`/`sandbox_jobs`，"
+            f"日志来源：{src}；`runs`/`sandbox_jobs` 计数取自当前库。"
             "HTTP 往返证据见 `evals/evolution_evidence/log_task_*.json`。"]
     return out
 
 
-def _slim_detail(raw: str, note: str) -> str:
-    """把事件 detail 压成一段**闭合**的 JSON 摘要，避免硬截断留下半个对象。"""
-    try:
-        d = json.loads(raw or "{}")
-    except (TypeError, ValueError):
-        d = {}
+def _slim_detail(raw, note: str) -> str:
+    """把事件 detail 压成一段**闭合**的 JSON 摘要，避免硬截断留下半个对象。
+
+    DB 里 detail 是 JSON 字符串，HTTP 证据里已是 dict，两种形态都要能吃。
+    """
+    if isinstance(raw, dict):
+        d = raw
+    else:
+        try:
+            d = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            d = {}
     if isinstance(d, dict):
         keep = {k: d[k] for k in ("evidence", "chars", "decision", "content_hash", "approval_id") if k in d}
         rv = d.get("review")
