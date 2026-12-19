@@ -636,6 +636,15 @@
           <h3>最近的运行</h3>
           <div id="teamRuns"><div class="empty">暂无记录</div></div>
         </section>
+        <section class="card">
+          <div class="row between">
+            <h3 style="margin:0">安全隔离 · Sandbox <span class="tag brand" id="sbxPlatform">—</span></h3>
+            <button class="btn sm" id="btnSbxReset">清理重建</button>
+          </div>
+          <div class="muted" id="sbxHead" style="margin-top:8px;line-height:1.9">加载中…</div>
+          <div class="rules" id="sbxIsolation" style="margin-top:8px"></div>
+          <div id="sbxJobs" style="margin-top:8px"></div>
+        </section>
       </section>
 
       <!-- ============================ 自我迭代 ============================ -->
@@ -740,7 +749,7 @@ function showView(name) {
   if (name === "review") loadReview();
   if (name === "tasks") loadTasks();
   if (name === "skills" || name === "assistant") loadSkills();
-  if (name === "team") { loadTeam(); loadFusedAgents(); }
+  if (name === "team") { loadTeam(); loadFusedAgents(); loadSandbox(); }
   if (name === "evo") loadEvo();
 }
 document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -1720,6 +1729,34 @@ async function loadFusedAgents() {
       </div>`).join("");
   } catch (e) { $("fusedGrid").innerHTML = `<div class="empty">读取失败：${esc(e.message)}</div>`; }
 }
+
+// ---------------- 安全隔离（沙箱留痕与清理重建） ----------------
+async function loadSandbox() {
+  try {
+    const s = await api("/api/sandbox/status");
+    const L = s.limits || {};
+    $("sbxPlatform").textContent = s.platform === "windows-job-object" ? "Windows 作业对象" : "POSIX rlimit";
+    const by = Object.entries(s.jobs_by_status || {}).map(([k, v]) => k + " " + v).join(" / ") || "暂无作业";
+    $("sbxHead").innerHTML = `文件解析只在受限子进程里跑，不碰主进程 · 根目录 <b>${esc(s.root)}</b><br>
+      限额：墙钟 ${L.timeout_s}s / CPU ${L.cpu_s}s / 内存 ${L.memory_mb}MB / 单文件 ${L.max_file_mb}MB<br>
+      作业共 <b>${s.jobs_total}</b> 条（${esc(by)}）· 被拦截 <b>${s.jobs_blocked}</b> 次 · 残留目录 ${s.orphan_dirs}`;
+    $("sbxIsolation").innerHTML = (s.isolation || []).map((x) => `<span class="tag ok">${esc(x)}</span>`).join("");
+    const jobs = s.recent || [];
+    $("sbxJobs").innerHTML = jobs.length
+      ? `<h3 style="margin-top:10px">最近作业</h3>` + jobs.map((j) => `<div class="muted" style="padding:4px 0;border-bottom:1px dashed var(--line-soft)">
+          <span class="tag ${j.status === "ok" ? "ok" : "warn"}">${esc(j.status)}</span>
+          ${esc(j.code || "")} · ${esc(j.filename || "(隔离探针)")} · ${Math.round(j.duration_ms)}ms${j.killed ? " · 已终止" : ""}
+        </div>`).join("")
+      : `<div class="empty">还没有作业：上传一份资料就会在这里留痕</div>`;
+  } catch (e) { $("sbxHead").textContent = "状态读取失败：" + e.message; }
+}
+$("btnSbxReset").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/sandbox/reset", { method: "POST" });
+    toast(r.rebuilt ? "沙箱已清理并重建" : "沙箱已清理");
+    loadSandbox();
+  } catch (e) { toast("清理失败：" + e.message); }
+});
 
 // ---------------- 自我迭代 ----------------
 async function loadEvo() {

@@ -64,7 +64,7 @@ class MultiLevelAgent:
     # ---------- 动作 0a：只解析文件（预览用，不写库） ----------
     def parse_file(self, filename: str, data: bytes) -> dict:
         trace = Trace()
-        parsed = loader_agent.run(filename, data, trace=trace)
+        parsed = loader_agent.run(filename, data, trace=trace, store=self.store)
         return {
             "filename": parsed["filename"],
             "kind": parsed["kind"],
@@ -81,7 +81,7 @@ class MultiLevelAgent:
     # ---------- 动作 0b + 1：文件 → 文字 → 知识点 → 题目 ----------
     def ingest_file(self, filename: str, data: bytes, title: str = "", auto_questions: bool = True) -> dict:
         trace = Trace()
-        parsed = loader_agent.run(filename, data, trace=trace)
+        parsed = loader_agent.run(filename, data, trace=trace, store=self.store)
         title = (title or "").strip()[:80] or Path(parsed["filename"]).stem[:80] or "未命名资料"
         source = {
             "filename": parsed["filename"], "kind": parsed["kind"], "label": parsed["label"],

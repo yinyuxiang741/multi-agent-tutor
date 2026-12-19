@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import dean, fusion, kp_chat
+from . import dean, fusion, kp_chat, sandbox
 from .agents import get_agent
 from .contracts import AgentError
 from .evolution.engine import EvolutionEngine
@@ -354,6 +354,27 @@ def kp_chat_ask(kid: str, body: KpAskIn):
 @app.delete("/api/fused/kps/{kid}/chat")
 def kp_chat_clear(kid: str):
     return kp_chat.kp_clear(agent.store, kid)
+
+
+# ---------- 沙箱与隔离：解析在受限子进程里跑，这里看限额、作业留痕、清理重建 ----------
+
+@app.get("/api/sandbox/status")
+def sandbox_status():
+    """沙箱状态：限额、隔离手段、作业统计与最近作业。"""
+    return sandbox.status(agent.store)
+
+
+@app.get("/api/sandbox/jobs")
+def sandbox_jobs(limit: int = 30):
+    """最近的沙箱作业记录（编号 / 类型 / 状态 / 错误码 / 耗时 / 退出码 / 限额）。"""
+    return {"jobs": agent.store.list_sandbox_jobs(max(1, min(limit, 100)))}
+
+
+@app.post("/api/sandbox/reset")
+def sandbox_reset():
+    """清理重建：清空沙箱根目录（只动作业目录，不动数据库/资料）。"""
+    res = sandbox.SANDBOX.reset()
+    return {"ok": True, **res}
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")

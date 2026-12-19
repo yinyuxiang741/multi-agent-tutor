@@ -66,6 +66,16 @@ CREATE TABLE IF NOT EXISTS kp_chat(
   id INTEGER PRIMARY KEY AUTOINCREMENT, kp_id TEXT NOT NULL, role TEXT NOT NULL,
   content TEXT NOT NULL, mode TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_kpchat_kp ON kp_chat(kp_id);
+
+-- 沙箱作业留痕：每次受限子进程作业一条（编号/状态/错误码/耗时/限额）
+CREATE TABLE IF NOT EXISTS sandbox_jobs(
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, status TEXT NOT NULL, code TEXT,
+  message TEXT NOT NULL DEFAULT '', filename TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL DEFAULT 0, duration_ms REAL NOT NULL DEFAULT 0,
+  exit_code INTEGER, killed INTEGER NOT NULL DEFAULT 0, pid INTEGER,
+  limits TEXT NOT NULL DEFAULT '{}', detail TEXT NOT NULL DEFAULT '{}',
+  created_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_sbx_created ON sandbox_jobs(created_at);
 """
 
 
@@ -429,3 +439,37 @@ class Store:
         d["steps"] = json.loads(d["steps"] or "[]")
         d["degraded"] = bool(d["degraded"])
         return d
+
+    # ---- sandbox_jobs（沙箱作业留痕） ----
+    def add_sandbox_job(self, job: dict) -> str:
+        with self._conn() as con:
+            con.execute(
+                "INSERT INTO sandbox_jobs(id,kind,status,code,message,filename,size_bytes,duration_ms,"
+                "exit_code,killed,pid,limits,detail,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (job["id"], job.get("kind") or "parse", job.get("status") or "error", job.get("code"),
+                 job.get("message") or "", job.get("filename") or "", int(job.get("size_bytes") or 0),
+                 float(job.get("duration_ms") or 0), job.get("exit_code"), int(job.get("killed") or 0),
+                 job.get("pid"), json.dumps(job.get("limits") or {}, ensure_ascii=False),
+                 json.dumps(job.get("detail") or {}, ensure_ascii=False), float(job.get("created_at") or time.time())))
+        return job["id"]
+
+    def list_sandbox_jobs(self, limit: int = 30) -> list[dict]:
+        with self._conn() as con:
+            rows = con.execute("SELECT * FROM sandbox_jobs ORDER BY created_at DESC LIMIT ?",
+                               (int(limit),)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["limits"] = json.loads(d["limits"] or "{}")
+            d["detail"] = json.loads(d["detail"] or "{}")
+            d["killed"] = bool(d["killed"])
+            out.append(d)
+        return out
+
+    def sandbox_stats(self) -> dict:
+        with self._conn() as con:
+            rows = con.execute("SELECT status, COUNT(*) AS c FROM sandbox_jobs GROUP BY status").fetchall()
+            total = con.execute("SELECT COUNT(*) AS c FROM sandbox_jobs").fetchone()["c"]
+        by_status = {r["status"]: int(r["c"]) for r in rows}
+        return {"jobs_total": int(total or 0), "jobs_by_status": by_status,
+                "jobs_blocked": sum(v for k, v in by_status.items() if k in ("blocked", "timeout", "resource", "killed"))}

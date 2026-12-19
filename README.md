@@ -1,7 +1,7 @@
 # 多级学习智能体（multi-agent-tutor）
 
 输入一份学习资料（可直接插入 PDF / Word / PPTX / Excel / 图片，也可粘贴文字）→ 自动拆知识点 → 按知识点出「挖空题 + 定向题」→ 学生作答 → 批改 + 错因 + 提示 → 按掌握度排学习计划。
-由 **1 个总控（L1）+ 6 个子智能体（L2）** 组成，每个子智能体只干一件事。
+由 **1 个总控（L1）+ 11 个子智能体（L2）** 组成，每个子智能体只干一件事；文件解析跑在受限子进程沙箱里（`app/sandbox.py`，见第十一节）。
 
 ## 一、多级结构
 
@@ -81,7 +81,9 @@ python run_cli.py serve --port 8765
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-76 项：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）。
+**159 项**（原有 76 项，后续迭代逐个累加）：`test_pipeline.py` 17 项（离线抽取/引文校验、四类题型、批改、全流程、模型降级/幻觉拒收/合格输出采用、HTTP 冒烟）+ `test_docparse.py` 20 项（PDF/Word/PPTX/Excel/CSV/HTML/文本/图片 OCR、内嵌图片 OCR、不支持/空/损坏/超大文件报错、旧库自动补 `source` 列、文件入库全流程、预览不写库、上传与解析 HTTP 接口）+ `test_evals.py` 9 项（Golden Set 结构、校准门禁、批改边界、审计探针）+ `test_registry.py` 8 项（单点注册新格式/新子智能体、注册表覆盖全部扩展名、未注册报错）+ `test_quality.py` 18 项（乱码识别、断行还原、表格行/表头/目录噪声过滤、知识点数量与先修关系、题目可读性：概念辨认题/判断换词/挖空不泄题、入库保留先修关系）+ `test_limits.py` 4 项（100 万字符上限）+ `test_evolution.py` 24 项（奖励 / 白名单 / 提取 / 评估门 / 晋升与回滚 / 幂等）+ `test_platform.py` 13 项（技能生成 / 四模式 / 总览 / HTTP 冒烟）+ `test_fusion.py` 15 项（今天 / 错题 / 计时 / 待办 / 记录 / 11 个智能体清单）+ `test_kp_chat.py` 10 项（每节独立会话与放大恢复）+ `test_sandbox.py` 21 项（隔离三测 / 子进程解析 / 凭据隔离 / 清理重建 / 留痕 / HTTP）。
+
+新增解析能力后，建议同时跑审计探针与校准门禁：`python evals/audit_probe.py`、`python evals/calibrate_grading.py`。
 
 ## 五、目录
 
@@ -96,9 +98,11 @@ multi-agent-tutor/
 │   ├── store.py            SQLite 存储（资料表带 source 来源字段）
 │   ├── orchestrator.py     L1 总控
 │   ├── server.py           FastAPI
-│   ├── agents/             6 个子智能体（loader / material / question / grader / planner / tutor；AGENTS 注册表）
-│   └── static/index.html   单页工作台
-├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits（76 项）
+│   ├── sandbox.py          受限子进程沙箱（Job Object / rlimit + 行为审计钩子 + 留痕）
+│   ├── sandbox_worker.py   沙箱内唯一允许执行的作业脚本（解析 / 隔离探针）
+│   ├── agents/             11 个子智能体（loader / material / question / grader / planner / tutor / review / study / task / note / today；AGENTS 注册表）
+│   └── static/index.html   单页工作台（九个视图）
+├── tests/                  test_pipeline / test_docparse / test_evals / test_registry / test_quality / test_limits / test_evolution / test_platform / test_fusion / test_kp_chat / test_sandbox（159 项）
 ├── evals/                  审计探针 + 批改 Golden Set + 留出集 + 校准脚本
 ├── .github/workflows/      ci.yml（单测 + 校准门禁 + 审计探针）
 ├── .gitignore              忽略 data/*.db、data/*.log、__pycache__
@@ -119,6 +123,7 @@ multi-agent-tutor/
 - 离线模式是规则兜底，**不是大模型水平**：按定义/功能句（X 是/指/负责/称为…）、表格行、长句分句抽知识点（最多 40 个，过滤公式/乱码/表头/目录行），先修关系来自「后一个点的句子里提到了前面的点」，选择题优先出「给一句说明选概念」、判断题优先换词造错；有模型时自动走模型，失败才降级并标注。
 - 默认连的 11435 桥接需要 WorkBuddy 客户端已登录；未登录时工作台右上角显示「离线规则模式」，功能仍可用。
 - 单用户单机 SQLite，没有登录鉴权；要上线需另加。
+- 沙箱是**受限子进程 + 系统限额 + 行为审计钩子**，不是容器 / VM：Windows 走 Job Object（进程内存上限、作业 CPU 时间上限、句柄关闭即杀进程树），POSIX 走 rlimit；网络与命令由 `sys.addaudithook` 拦截。想要真正的系统调用级隔离仍需 Docker/容器（见第十一节）。
 - 解析依赖：`pypdf`、`pymupdf`、`python-docx`、`python-pptx`、`openpyxl`、`Pillow`、`rapidocr-onnxruntime`、`python-multipart`（见 `requirements.txt`）；缺 OCR 库时文本类文件照常可用，图片/扫描件会明确报 `OCR_UNAVAILABLE`。
 - `.doc`、`.xls`、`.ppt` 老格式不支持，请先另存为新格式；文字层乱码的 PDF 靠 OCR，识别结果里公式/符号可能仍有错字（如 `A⊂B` 认成 `ACB`），需要准确公式时请以原书为准。
 - 离线简答批改是词面匹配：同义改写（如「起点→从…开始」）和主语替换（「绿色植物→老虎」）仍会误判（留出集 15 条中 2 条），见下节。
@@ -233,7 +238,7 @@ multi-agent-tutor/
 
 - 子智能体 11 个（`app/agents/__init__.py` 注册表）：loader / material / question / grader / planner / tutor（原班）+ review / study / task / note / today（并入）。
 - 批改子智能体每次作答都会多做一步「错题记账」：答错 → 进错题本并当天到期；答对 → 复习阶段 +1，连对 3 次标掌握（`orchestrator.submit_answer` 调 `review_agent.note_answer`）。
-- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes` / `kp_chat`。
+- 新表全部建在同一个 `data/agent.db`：`mistakes` / `study_sessions` / `tasks` / `notes` / `kp_chat` / `sandbox_jobs`。
 - 页面九个视图（同一页左侧导航切换，支持 `#today` `#study` `#kps` `#review` `#tasks` `#assistant` `#skills` `#team` `#evo` 深链）：今天 / 资料与练习 / 知识点对话 / 错题复习 / 待办 / 学科助手 / 学科技能 / 专家团 / 自我迭代。保留 `/tutor` 作为别名，指向同一页。
 
 ### 接口一览（融合层）
@@ -249,5 +254,46 @@ multi-agent-tutor/
 
 ### 测试与验证
 
-- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；全量 **138 项通过**；审计探针 10.00 PASS。
+- `tests/test_fusion.py` 15 项（错题间隔晋升与重置、计时封顶、待办校验、记录、今日建议与备选、11 个智能体清单、HTTP 闭环、`/learn/` 已下线）；`tests/test_kp_chat.py` 10 项（离线兜底只用原文、问偏了承认没写、模型带事实与历史上下文、模型挂了降级、http 模式 503 不落库、空问 400/未知知识点 404、清空不动知识点、索引分组与计数、HTTP 往返、页面含放大/恢复）；`tests/test_sandbox.py` 21 项（隔离三测、子进程解析、凭据隔离、清理重建、作业留痕与 HTTP）；全量 **159 项通过**；审计探针 10.00 PASS（架构探针已跟进沙箱层，按 6 个原始子智能体统计，属内部自评，不能对照课程评分表）。
 - 用 Edge（playwright-core 无头）在 8765 上实测：展开卡片 → Enter 发问 → 轮数变 1 → 「⤢ 放大」进全屏层（卡宽 1040px、无横向溢出、背景锁滚）→ 放大态继续发问 → 「⤡ 恢复」回到列表第 1 位且按钮复原 → 刷新后 4 条消息仍在（2 轮）→ 全部展开/收起 → Esc 关放大 → 切视图不残留放大层；JS 报错 0。
+
+## 十一、安全隔离：Sandbox（`app/sandbox.py` + `app/sandbox_worker.py`）
+
+**为什么做**：文件解析要读 PDF / Word / PPTX / Excel / 图片，还可能触发 OCR，属于「吃不可信输入」的环节。把它从服务主进程里挪出去：主进程只负责收文件、起作业、收结果；真正的解析在受限子进程里跑，用完即删作业目录。
+
+### 隔离骨架（六层，逐条对应 `GET /api/sandbox/status` 的 `isolation` 字段）
+
+1. **受限子进程**：`python -I`（隔离模式，不读用户 site、不认 PYTHON* 环境变量）执行 `app/sandbox_worker.py`，每次作业一个独立目录 `data/sandbox/jobs/sbx_<id>/`，只把 `spec.json` 和待解析文件放进去，结束后删除；`cwd` 设为作业目录，`stdin=DEVNULL`。
+2. **凭据隔离**：子进程环境变量白名单（只有 Windows 启动必需项 + TEMP/HOME/PYTHONIOENCODING 等），**不继承任何 API Key / Token**；测试里往主进程塞 `MULTIAGENT_LLM_KEY=sk-secret-xyz`，子进程读不到。
+3. **路径白名单**：`sys.addaudithook` 拦 `open`、`os.listdir`、`os.scandir`、`os.chdir`、`os.stat` 等；读文件只允许作业目录 / `app` 代码目录 / Python 运行库，列目录额外允许项目根一层（否则 `import app.*` 找不到包），`chdir` 只能在作业目录内；解析入口另有一层「文件代理」（`proxy_read`）：绝对路径、`..` 越界一律拒绝，作业错误码 `PATH_BLOCKED`。
+4. **命令与网络禁令**：审计钩子拦 `subprocess.Popen`、`os.system`、`os.exec*`、`socket.connect`、`urllib.request.urlopen` 等，作业按类型记 `COMMAND_BLOCKED` / `NETWORK_BLOCKED`；作业脚本本身不 `import` 这些用于外部访问。
+5. **资源限额**：Windows Job Object（进程内存上限、作业 CPU 时间上限、`KILL_ON_JOB_CLOSE` 句柄关闭即杀整棵进程树）；POSIX 用 `RLIMIT_AS / RLIMIT_CPU / RLIMIT_FSIZE / RLIMIT_CORE`。**不设** `JOB_OBJECT_LIMIT_ACTIVE_PROCESS=1`——venv 的 `python.exe` 是转接器，会再拉起真实解释器（两个进程），限 1 会让子进程直接起不来（退出码 101）。
+6. **墙钟超时强杀**：默认 120s（`MULTIAGENT_SANDBOX_TIMEOUT`），到点 `kill` 整棵进程树并标 `killed`；另有单文件 25MB / 100 万字上限，超大文件在**起进程之前**就被拒（`FILE_TOO_LARGE`，413）。
+
+默认限额：`timeout_s=120`、`cpu_s=60`、`memory_mb=1536`、`max_file_mb=25`；可用 `MULTIAGENT_SANDBOX_TIMEOUT` / `_CPU` / `_MEMORY_MB` / `_DIR` 覆盖。
+
+### 接入点与留痕
+
+- `loader_agent.run()` → `sandbox.SANDBOX.parse()` → `orchestrator.parse_file()` / `ingest_file()`，即 `/api/files/parse` 和 `/api/materials/upload` 都走沙箱；沙箱失败按类型映射成 `AgentError`：`blocked→403`、`timeout→504` `SANDBOX_TIMEOUT`、`resource→500` `SANDBOX_RESOURCE_EXCEEDED`，解析器的原有错误码（如 `UNSUPPORTED_FILE` 400）原样带回。
+- 每个作业写一条 `sandbox_jobs`（编号 / 类型 / 状态 / 错误码 / 文件 / 字节数 / 耗时 / 退出码 / 是否强杀 / pid / 限额 / stdout+stderr 摘要），并挂到 `runs` 的 `Trace` 步骤上（`sandbox`、`sandbox_ms`、`sandbox_status` 字段）。
+- 接口：`GET /api/sandbox/status`（限额、隔离手段、统计、最近作业）、`GET /api/sandbox/jobs?limit=30`、`POST /api/sandbox/reset`（**清理重建**：清空沙箱根目录并重建，不动数据库和资料）。「专家团」页底部有对应状态卡与「清理重建」按钮。
+
+### 隔离三测（`tests/test_sandbox.py`，共 21 项，全部真实起子进程）
+
+| 课程要求 | 对应测试 | 判定证据 |
+|---|---|---|
+| 越界文件访问被阻断 | `test_proxy_rejects_relative_traversal`、`test_proxy_rejects_absolute_path`、`test_open_outside_sandbox_blocked`、`test_list_dir_outside_sandbox_blocked`、`test_write_outside_sandbox_blocked` | 作业 `status=blocked`、`code=PATH_BLOCKED`；沙箱外的 `secret.txt` 未被读出，外部目标文件确实不存在；反向对照 `test_read_inside_job_dir_still_allowed` 证明作业目录内读 `spec.json` 仍放行 |
+| 禁止命令或网络操作被阻断 | `test_command_execution_blocked`、`test_network_access_blocked` | `cmd_system`/`cmd_subprocess`/`net_connect`/`net_urllib` 探针均被审计钩子拒，`code=COMMAND_BLOCKED` / `NETWORK_BLOCKED` 写进 `sandbox_jobs.code`，异常文本留在 `detail.stderr` |
+| 超时或资源超限时任务被终止 | `test_timeout_kills_job`（睡 30s、限时 1.5s）、`test_memory_limit_terminates_job`（申请超限额内存） | `status=timeout`（`code=SANDBOX_TIMEOUT`）/ `resource`（`code=RESOURCE_EXCEEDED`），`killed=true`、耗时 <10s、作业目录已清空，且**不影响下一个作业**（`test_limits_are_per_job_and_do_not_leak`） |
+
+补充覆盖：解析确实发生在子进程（`test_parse_runs_in_child_process`、docx 走沙箱）、错误码原样带回、密钥不继承、孤儿目录清理、清理重建后可用、`sandbox_jobs` 与 `runs` 关联、三个 HTTP 接口往返。
+
+### 真实验收（2026-12-19，8765 在线）
+
+- 上传 `sbxtest.txt` 到 `/api/files/parse` → 200，`Trace.steps[0]` 带 `sandbox="sbx_2d4649bf24"`、`sandbox_ms=434.9`、`sandbox_status=ok`；`/api/sandbox/jobs` 出现同一编号的记录（pid 2436、exit_code 0）。
+- 改名为 `bad.exe` 再传 → 400 `UNSUPPORTED_FILE`，作业表留下 `status=error`、`code=UNSUPPORTED_FILE` 的记录。
+- `POST /api/sandbox/reset` → `{"ok":true,"rebuilt":true,"existed":true}`，资料库与运行记录未受影响。
+- Edge 无头实测「专家团」页安全隔离卡：6 条隔离手段标签、2 条最近作业、点「清理重建」出现提示且状态自动刷新，JS 报错 0。
+
+**边界（如实写）**：这是受限子进程 + 系统限额 + 行为审计钩子，**不是容器/VM**；不提供系统调用级隔离，也不限制同一台机器上其它进程。若要更强隔离，下一步应把 `sandbox_worker.py` 放进无网络、只读根文件系统的容器里，接口和作业协议不用改。
+

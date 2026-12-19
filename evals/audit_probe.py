@@ -14,6 +14,10 @@ trait 语义档：0=待发展 / 1=达标 / 2=优秀；加权分 = 档位 ÷ 2 ×
 - 维度、权重、锚点、其余五个探针判定逻辑与首次审计完全相同；
 - 仅 reliability 探针细化：区分「无校准资产（0）」/「有资产但未跑或未过门禁（1）」/
   「真实跑通 κ≥0.75（2）」——首次审计时项目里没有任何校准资产，两种判定同为 0 档，不影响 7.25 基线。
+- 2026-12-19 第二次细化（架构探针，随 Sandbox 落地）：「loader 经契约/规则层取数」原先只认
+  `loader_agent.py` 含 `docparse`；解析移入受限子进程后，改为同时接受 `loader_agent.py` 含 `sandbox`
+  且 `sandbox_worker.py` 含 `docparse`。旧代码仍走原判定，7.25 基线可复算；维度、权重、锚点、
+  五个 bool 检查项的名称与语义不变。未改评分尺子以抬高分数，只让尺子认得新增的一层间接调用。
 
 诚实标注：总分是探针判结构性特征的**自评**，不是第三方评测；信度标注按 pingfen-yyx 阶段 5.5 的 L0-L3。
 """
@@ -76,7 +80,13 @@ def probe_architecture(_d):
         "统一 Trace 账本": "class Trace" in _read("app/agents/base.py"),
         "子智能体经契约/规则层取数": all(
             ("contracts" in _read(f"app/agents/{a}") or "offline_nlp" in _read(f"app/agents/{a}"))
-            for a in AGENTS if a != "loader_agent.py") and "docparse" in _read("app/agents/loader_agent.py"),
+            for a in AGENTS if a != "loader_agent.py")
+            # 2026-12-19 第二次细化：解析移进受限子进程后，loader 经 sandbox 契约层取数，
+            # 真正的 docparse 注册表调用发生在 sandbox_worker.py 里。对旧代码仍认 docparse，
+            # 因此首次审计 7.25 基线可复算、维度/权重/锚点/其余判定一律不变。
+            and ("docparse" in _read("app/agents/loader_agent.py")
+                 or ("sandbox" in _read("app/agents/loader_agent.py")
+                     and "docparse" in _read("app/sandbox_worker.py"))),
     }
     ok = sum(checks.values())
     detail = "；".join(f"{k}={'✓' if v else '✗'}" for k, v in checks.items())
